@@ -1,0 +1,6 @@
+{
+  "name": "STUDYVERSE",
+  "description": "Don't just read it. Understand it. Master it. An AI-powered multilingual study workspace with summaries, MCQ quizzes, LineLens sentence explanations, Confusion Radar, MindMaps, TeachBack, and Flashcards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
