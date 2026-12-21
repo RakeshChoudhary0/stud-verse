@@ -7,6 +7,7 @@ import {
   RotateCcw,
   Send,
   Sparkles,
+  Target,
   X,
   XCircle,
 } from 'lucide-react';
@@ -21,6 +22,10 @@ import {
   type TargetRef,
   type WorkspaceSession,
 } from '../../types/workspace';
+import type { ExamAnswerConfidence, ExamSprintPlanRecord } from '../../types/study';
+import type { ExamReadinessSummary } from '../../lib/examPlan';
+import type { TranslationDict } from '../../i18n/translations';
+import { ReadinessOverview } from '../ReadinessOverview';
 
 interface AssistantPaneProps {
   session: WorkspaceSession;
@@ -37,13 +42,18 @@ interface AssistantPaneProps {
   onSubmitQuiz: (answers: Record<string, number>) => Promise<QuizAttemptRecord>;
   asking: boolean;
   submittingQuiz: boolean;
+  activeExamPlan?: ExamSprintPlanRecord | null;
+  examReadiness?: ExamReadinessSummary | null;
+  examConfidenceMap?: Record<string, ExamAnswerConfidence>;
+  t?: TranslationDict;
+  onOpenExamSprint?: () => void;
+  onCreateExamPlan?: () => void;
 }
 
 const TABS: Array<{ id: AssistantTab; label: string }> = [
   { id: 'doubt', label: 'Doubt Solver' },
   { id: 'mcqs', label: 'MCQs' },
-  { id: 'interview', label: 'Interview' },
-  { id: 'competitive', label: 'Competitive' },
+  { id: 'readiness', label: 'Readiness' },
 ];
 
 function formatTime(iso: string): string {
@@ -189,6 +199,12 @@ export function AssistantPane({
   onSubmitQuiz,
   asking,
   submittingQuiz,
+  activeExamPlan = null,
+  examReadiness = null,
+  examConfidenceMap = {},
+  t,
+  onOpenExamSprint,
+  onCreateExamPlan,
 }: AssistantPaneProps) {
   const [question, setQuestion] = useState('');
   const [doubtError, setDoubtError] = useState<string | null>(null);
@@ -237,6 +253,42 @@ export function AssistantPane({
     : null;
   const isGraded = Boolean(resultAttempt);
   const answeredCount = mcqs.filter((q) => answers[q.id] !== undefined).length;
+
+  const resolveMcqTopic = (q: (typeof mcqs)[number]): string => {
+    if (q.topic && q.topic.trim()) return q.topic.trim();
+    if (version && q.anchor) {
+      const target = q.anchor.trim().toUpperCase();
+      const block = version.blocks.find((b) => b.anchor?.toUpperCase() === target);
+      if (block?.topic?.title) return block.topic.title;
+      if (block?.kind === 'heading' && block.text) return block.text;
+      const diagram = version.diagrams.find((d) => d.anchor?.toUpperCase() === target);
+      if (diagram?.title) return diagram.title;
+      if (block) {
+        const prev = version.blocks
+          .filter((b) => (b.kind === 'heading' || b.kind === 'topic') && b.line <= block.line)
+          .sort((a, b) => b.line - a.line)[0];
+        if (prev?.topic?.title) return prev.topic.title;
+        if (prev?.text) return prev.text;
+      }
+    }
+    return session.track || 'General';
+  };
+
+  const topicBreakdown = (() => {
+    if (!resultAttempt) return [];
+    const map = new Map<string, { topic: string; correct: number; total: number }>();
+    for (const q of mcqs) {
+      const topic = resolveMcqTopic(q);
+      const entry = map.get(topic) || { topic, correct: 0, total: 0 };
+      entry.total += 1;
+      if (answers[q.id] === q.correctIndex) entry.correct += 1;
+      map.set(topic, entry);
+    }
+    return Array.from(map.values()).map((entry) => ({
+      ...entry,
+      percentage: entry.total > 0 ? Math.round((entry.correct / entry.total) * 100) : 0,
+    }));
+  })();
 
   const handleAsk = async () => {
     if (asking || personalBlocked) return;
@@ -311,69 +363,130 @@ export function AssistantPane({
         </div>
 
         {/* Anchor context chips + Personal thread toggle */}
-        <div className="min-h-[38px] space-y-1.5 py-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {selectedTargets.length > 0 ? (
-              <>
-                {selectedTargets.map((target) => (
-                  <span
-                    key={`${target.type}-${target.id}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-[#87CEFA]/80 bg-[#87CEFA]/20 px-2 py-0.5 font-mono text-[10.5px] font-medium tabular-nums text-[#0369a1]"
-                  >
-                    {target.id}
-                    <button
-                      type="button"
-                      onClick={() => onRemoveTarget(target)}
-                      aria-label={`Remove ${target.id} context`}
-                      className="rounded-full p-0.5 text-[#0369a1]/70 transition-colors hover:bg-white hover:text-[#0F172A]"
+        {activeTab !== 'readiness' ? (
+          <div className="min-h-[38px] space-y-1.5 py-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {selectedTargets.length > 0 ? (
+                <>
+                  {selectedTargets.map((target) => (
+                    <span
+                      key={`${target.type}-${target.id}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#87CEFA]/80 bg-[#87CEFA]/20 px-2 py-0.5 font-mono text-[10.5px] font-medium tabular-nums text-[#0369a1]"
                     >
-                      <X className="h-2.5 w-2.5" />
-                    </button>
-                  </span>
-                ))}
-                <button
-                  type="button"
-                  onClick={onClearTargets}
-                  className="ml-0.5 text-[10.5px] font-medium text-slate-400 underline-offset-2 hover:text-slate-600 hover:underline"
-                >
-                  Clear
-                </button>
-              </>
-            ) : (
-              <p className="px-1 text-[10.5px] text-slate-400">
-                No anchor attached. Click a P- or D-anchor in the document to attach context.
+                      {target.id}
+                      <button
+                        type="button"
+                        onClick={() => onRemoveTarget(target)}
+                        aria-label={`Remove ${target.id} context`}
+                        className="rounded-full p-0.5 text-[#0369a1]/70 transition-colors hover:bg-white hover:text-[#0F172A]"
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </span>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={onClearTargets}
+                    className="ml-0.5 text-[10.5px] font-medium text-slate-400 underline-offset-2 hover:text-slate-600 hover:underline"
+                  >
+                    Clear
+                  </button>
+                </>
+              ) : (
+                <p className="px-1 text-[10.5px] text-slate-400">
+                  No anchor attached. Click a P- or D-anchor in the document to attach context.
+                </p>
+              )}
+              <button
+                type="button"
+                aria-pressed={mode === 'personal'}
+                onClick={() => {
+                  setMode((prev) => (prev === 'personal' ? 'standard' : 'personal'));
+                  setDoubtError(null);
+                }}
+                title="Personal thread: keep follow-up questions on the same anchor."
+                className={`ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                  mode === 'personal'
+                    ? 'border-[#40E0D0] bg-[#40E0D0]/20 text-[#0f766e]'
+                    : 'border-[#E2E8F0] bg-white text-slate-500 hover:border-[#87CEFA] hover:text-[#0369a1]'
+                }`}
+              >
+                Personal
+              </button>
+            </div>
+            {mode === 'personal' ? (
+              <p className="px-1 text-[10px] leading-4 text-[#0f766e]">
+                {selectedTargets.length > 0
+                  ? `Personal thread on ${selectedTargets.map((t) => t.id).join(', ')}. Follow-up questions stay on this anchor.`
+                  : 'Attach a P- or D-anchor to start a personal thread.'}
               </p>
-            )}
-            <button
-              type="button"
-              aria-pressed={mode === 'personal'}
-              onClick={() => {
-                setMode((prev) => (prev === 'personal' ? 'standard' : 'personal'));
-                setDoubtError(null);
-              }}
-              title="Personal thread: keep follow-up questions on the same anchor."
-              className={`ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition-colors ${
-                mode === 'personal'
-                  ? 'border-[#40E0D0] bg-[#40E0D0]/20 text-[#0f766e]'
-                  : 'border-[#E2E8F0] bg-white text-slate-500 hover:border-[#87CEFA] hover:text-[#0369a1]'
-              }`}
-            >
-              Personal
-            </button>
+            ) : null}
           </div>
-          {mode === 'personal' ? (
-            <p className="px-1 text-[10px] leading-4 text-[#0f766e]">
-              {selectedTargets.length > 0
-                ? `Personal thread on ${selectedTargets.map((t) => t.id).join(', ')}. Follow-up questions stay on this anchor.`
-                : 'Attach a P- or D-anchor to start a personal thread.'}
-            </p>
-          ) : null}
-        </div>
+        ) : (
+          <div className="py-2" />
+        )}
       </div>
 
-      {!version ? (
+      {!version && activeTab !== 'readiness' ? (
         <div className="flex min-h-0 flex-1 items-center justify-center px-5 text-center text-[12px] text-slate-500">
           This session has no study document yet.
+        </div>
+      ) : null}
+
+      {/* ---------------- Readiness ---------------- */}
+      {activeTab === 'readiness' ? (
+        <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-4">
+          {activeExamPlan && examReadiness?.hasExamData && t ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                    Active Exam Plan
+                  </p>
+                  <p className="truncate text-[13px] font-semibold text-[#0F172A]">
+                    {activeExamPlan.subjectName.trim() || 'Untitled Exam'}
+                  </p>
+                </div>
+                {onOpenExamSprint ? (
+                  <button
+                    type="button"
+                    onClick={onOpenExamSprint}
+                    className="shrink-0 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0F172A] hover:border-[#87CEFA] hover:bg-[#87CEFA]/15 transition-colors cursor-pointer"
+                  >
+                    Open Sprint
+                  </button>
+                ) : null}
+              </div>
+              <ReadinessOverview
+                t={t}
+                readiness={examReadiness}
+                confidenceMap={examConfidenceMap}
+                compact
+                onOpenQuestion={onOpenExamSprint ? () => onOpenExamSprint() : undefined}
+              />
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-white p-5 text-center">
+              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-2xl bg-[#87CEFA]/20 text-[#0369a1]">
+                <Target className="h-5 w-5" />
+              </div>
+              <p className="mt-3 text-[13px] font-semibold text-[#0F172A]">
+                {activeExamPlan ? 'Plan not ranked yet' : 'No active exam plan'}
+              </p>
+              <p className="mt-1.5 text-[11.5px] leading-5 text-slate-500">
+                {activeExamPlan
+                  ? 'Open your Exam Sprint plan to analyze papers or load the sample exam and track readiness here.'
+                  : 'Create an Exam Sprint plan or load the sample exam to track unit readiness and weak areas here.'}
+              </p>
+              <button
+                type="button"
+                onClick={activeExamPlan ? onOpenExamSprint : onCreateExamPlan}
+                className="mt-4 inline-flex items-center justify-center rounded-lg bg-[#00BFFF] px-4 py-2 text-[12px] font-semibold text-[#0F172A] hover:bg-[#00a6e0] transition-colors cursor-pointer"
+              >
+                {activeExamPlan ? 'Open Exam Sprint' : 'Create exam plan'}
+              </button>
+            </div>
+          )}
         </div>
       ) : null}
 
@@ -527,7 +640,7 @@ export function AssistantPane({
                 MCQs
               </p>
               <p className="text-[10.5px] tabular-nums text-slate-400">
-                {mcqs.length} questions (10+ auto-generated)
+                {mcqs.length} questions · grouped by topic
               </p>
             </div>
 
@@ -562,14 +675,55 @@ export function AssistantPane({
                 <p className="mt-2 text-[11.5px] leading-5 text-slate-600">
                   The answer key and explanations are shown under each question.
                 </p>
+
+                {topicBreakdown.length > 0 ? (
+                  <div className="mt-3 border-t border-[#40E0D0]/40 pt-3">
+                    <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#0f766e]">
+                      Score by topic
+                    </p>
+                    <ul className="space-y-2">
+                      {topicBreakdown.map((item) => (
+                        <li key={item.topic} className="space-y-1">
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="truncate font-medium text-[#0F172A]">
+                              {item.topic}
+                            </span>
+                            <span className="shrink-0 font-mono tabular-nums text-slate-600">
+                              {item.correct}/{item.total} ({item.percentage}%)
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                item.percentage >= 60 ? 'bg-[#40E0D0]' : 'bg-amber-500'
+                              }`}
+                              style={{ width: `${item.percentage}%` }}
+                            />
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
             {mcqs.map((q, qIndex) => {
               const chosenIdx = answers[q.id];
               const graded = isGraded;
+              const qTopic = resolveMcqTopic(q);
               return (
                 <article key={q.id} className="rounded-2xl border border-[#E2E8F0] bg-white/90 p-3.5">
+                  <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center rounded-md border border-[#87CEFA]/70 bg-[#87CEFA]/20 px-2 py-0.5 text-[10px] font-semibold text-[#0369a1]">
+                      {qTopic}
+                    </span>
+                    {q.anchor ? (
+                      <span className="rounded-md border border-[#E2E8F0] bg-[#F7FAFC] px-1.5 py-0.5 font-mono text-[9.5px] tabular-nums text-slate-500">
+                        {q.anchor}
+                      </span>
+                    ) : null}
+                  </div>
                   <div className="flex items-start gap-2">
                     <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#87CEFA]/25 font-mono text-[10px] font-semibold tabular-nums text-[#0369a1]">
                       {qIndex + 1}
@@ -670,7 +824,7 @@ export function AssistantPane({
                   type="button"
                   onClick={() => void handleSubmitQuiz()}
                   disabled={submittingQuiz || mcqs.length === 0}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#00BFFF] px-4 text-[12px] font-semibold text-white shadow-[0_8px_18px_-10px_rgba(0,191,255,0.95)] transition-colors hover:bg-[#00a6e0] disabled:opacity-50"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#00BFFF] px-4 text-[12px] font-semibold text-[#0F172A] shadow-[0_8px_18px_-10px_rgba(0,191,255,0.95)] transition-colors hover:bg-[#00a6e0] disabled:opacity-50"
                 >
                   {submittingQuiz ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />

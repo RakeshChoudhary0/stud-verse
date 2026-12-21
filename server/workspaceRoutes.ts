@@ -16,11 +16,91 @@ import {
   type TargetRef,
   type WorkspaceSession,
 } from '../src/types/workspace.js';
+import {
+  deleteWorkspaceSessionFromFile,
+  loadWorkspaceSessionsFromFile,
+  upsertWorkspaceSessionInFile,
+} from './store.js';
+import {
+  deleteWorkspaceSessionRecord,
+  getWorkspaceSessionRecord,
+  isSupabaseConfigured,
+  listWorkspaceSessions,
+  upsertWorkspaceSessionRecord,
+} from './supabase.js';
 
 const MAX_SOURCE_CHARS = 120000;
 const WorkspaceSourceTypeSchema = z.enum(['prompt', 'pdf', 'pptx', 'txt', 'docx', 'paste']);
 
 const workspaceSessions = new Map<string, WorkspaceSession>();
+let fileLoaded = false;
+
+function hydrateFromFile(): void {
+  if (fileLoaded) return;
+  fileLoaded = true;
+  const saved = loadWorkspaceSessionsFromFile();
+  for (const s of saved) {
+    if (s && typeof s.id === 'string' && typeof s.anonymousSessionId === 'string') {
+      workspaceSessions.set(s.id, s);
+    }
+  }
+  if (saved.length > 0) {
+    console.log(`[Learning Curve] Loaded ${saved.length} workspace session(s) from data/workspace-sessions.json`);
+  }
+}
+
+async function persistSession(session: WorkspaceSession): Promise<void> {
+  workspaceSessions.set(session.id, session);
+  upsertWorkspaceSessionInFile(session);
+  if (isSupabaseConfigured()) {
+    try {
+      await upsertWorkspaceSessionRecord(session.anonymousSessionId, session);
+    } catch (err) {
+      console.warn(
+        '[Learning Curve] Supabase workspace session save failed; kept in data/workspace-sessions.json:',
+        (err as Error)?.message || err
+      );
+    }
+  }
+}
+
+async function removeSession(anonId: string, id: string): Promise<void> {
+  workspaceSessions.delete(id);
+  deleteWorkspaceSessionFromFile(anonId, id);
+  if (isSupabaseConfigured()) {
+    try {
+      await deleteWorkspaceSessionRecord(anonId, id);
+    } catch (err) {
+      console.warn(
+        '[Learning Curve] Supabase workspace session delete failed; removed locally:',
+        (err as Error)?.message || err
+      );
+    }
+  }
+}
+
+async function findOwnedSessionAsync(sessionId: string, anonId: string): Promise<WorkspaceSession | null> {
+  const local = workspaceSessions.get(sessionId);
+  if (local) {
+    return local.anonymousSessionId === anonId ? local : null;
+  }
+  if (isSupabaseConfigured()) {
+    try {
+      const remote = await getWorkspaceSessionRecord(anonId, sessionId);
+      if (remote) {
+        workspaceSessions.set(remote.id, remote);
+        upsertWorkspaceSessionInFile(remote);
+        return remote;
+      }
+    } catch (err) {
+      console.warn(
+        '[Learning Curve] Supabase workspace session lookup failed:',
+        (err as Error)?.message || err
+      );
+    }
+  }
+  return null;
+}
 
 function toSummary(session: WorkspaceSession): SessionSummary {
   const latest = session.versions[session.versions.length - 1];
@@ -39,12 +119,6 @@ function toSummary(session: WorkspaceSession): SessionSummary {
     createdAt: session.createdAt,
     updatedAt: session.updatedAt,
   };
-}
-
-function findOwnedSession(sessionId: string, anonId: string): WorkspaceSession | null {
-  const session = workspaceSessions.get(sessionId);
-  if (!session || session.anonymousSessionId !== anonId) return null;
-  return session;
 }
 
 function makeVersion(
@@ -71,6 +145,7 @@ function makeVersion(
     mcqs: generated.mcqs,
     interview: generated.interview,
     competitive: generated.competitive,
+    summary: generated.summary,
     extractionNotice: generated.extractionNotice,
   };
   session.versions.push(version);
@@ -104,11 +179,31 @@ export function registerWorkspaceRoutes(
   }
 ): void {
   const { getAnonId, handleError } = deps;
+  hydrateFromFile();
 
-  app.get('/api/sessions', (req: Request, res: Response) => {
+  app.get('/api/sessions', async (req: Request, res: Response) => {
     try {
       const anonId = getAnonId(req, res);
       if (!anonId) return;
+      if (isSupabaseConfigured()) {
+        try {
+          const remoteList = await listWorkspaceSessions(anonId);
+          for (const remote of remoteList) {
+            const existing = workspaceSessions.get(remote.id);
+            if (
+              !existing ||
+              new Date(remote.updatedAt).getTime() >= new Date(existing.updatedAt).getTime()
+            ) {
+              workspaceSessions.set(remote.id, remote);
+            }
+          }
+        } catch (err) {
+          console.warn(
+            '[Learning Curve] Supabase workspace list failed; using local store:',
+            (err as Error)?.message || err
+          );
+        }
+      }
       const sessions = Array.from(workspaceSessions.values())
         .filter((s) => s.anonymousSessionId === anonId)
         .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
@@ -119,7 +214,7 @@ export function registerWorkspaceRoutes(
     }
   });
 
-  app.post('/api/sessions', (req: Request, res: Response) => {
+  app.post('/api/sessions', async (req: Request, res: Response) => {
     try {
       const anonId = getAnonId(req, res);
       if (!anonId) return;
@@ -159,20 +254,20 @@ export function registerWorkspaceRoutes(
         createdAt: now,
         updatedAt: now,
       };
-      workspaceSessions.set(session.id, session);
+      await persistSession(session);
       res.status(201).json({ session, summary: toSummary(session) });
     } catch (err) {
       handleError(res, err);
     }
   });
 
-  app.get('/api/sessions/:id', (req: Request, res: Response) => {
+  app.get('/api/sessions/:id', async (req: Request, res: Response) => {
     try {
       const anonId = getAnonId(req, res);
       if (!anonId) return;
-      const session = findOwnedSession(String(req.params.id), anonId);
+      const session = await findOwnedSessionAsync(String(req.params.id), anonId);
       if (!session) {
-        return res.status(404).json({ error: 'Session not found. It may have expired after a server restart.' });
+        return res.status(404).json({ error: 'Session not found. It may have been deleted.' });
       }
       res.json({ session });
     } catch (err) {
@@ -180,15 +275,15 @@ export function registerWorkspaceRoutes(
     }
   });
 
-  app.delete('/api/sessions/:id', (req: Request, res: Response) => {
+  app.delete('/api/sessions/:id', async (req: Request, res: Response) => {
     try {
       const anonId = getAnonId(req, res);
       if (!anonId) return;
-      const session = findOwnedSession(String(req.params.id), anonId);
+      const session = await findOwnedSessionAsync(String(req.params.id), anonId);
       if (!session) {
-        return res.status(404).json({ error: 'Session not found. It may have expired after a server restart.' });
+        return res.status(404).json({ error: 'Session not found. It may have been deleted.' });
       }
-      workspaceSessions.delete(session.id);
+      await removeSession(anonId, session.id);
       res.json({ ok: true });
     } catch (err) {
       handleError(res, err);
@@ -199,9 +294,9 @@ export function registerWorkspaceRoutes(
     try {
       const anonId = getAnonId(req, res);
       if (!anonId) return;
-      const session = findOwnedSession(String(req.params.id), anonId);
+      const session = await findOwnedSessionAsync(String(req.params.id), anonId);
       if (!session) {
-        return res.status(404).json({ error: 'Session not found. It may have expired after a server restart.' });
+        return res.status(404).json({ error: 'Session not found. It may have been deleted.' });
       }
       const parsed = z
         .object({
@@ -243,6 +338,7 @@ export function registerWorkspaceRoutes(
         });
       }
       session.forceLive = undefined;
+      await persistSession(session);
       res.json({
         session,
         sourceMode,
@@ -258,9 +354,9 @@ export function registerWorkspaceRoutes(
     try {
       const anonId = getAnonId(req, res);
       if (!anonId) return;
-      const session = findOwnedSession(String(req.params.id), anonId);
+      const session = await findOwnedSessionAsync(String(req.params.id), anonId);
       if (!session) {
-        return res.status(404).json({ error: 'Session not found. It may have expired after a server restart.' });
+        return res.status(404).json({ error: 'Session not found. It may have been deleted.' });
       }
       const parsed = z
         .object({
@@ -295,6 +391,7 @@ export function registerWorkspaceRoutes(
         if (parsed.data.sourceType) session.sourceType = parsed.data.sourceType;
       }
       const version = makeVersion(session, generated, 'revision', instruction || 'Replaced with new material');
+      await persistSession(session);
       res.json({
         session,
         version,
@@ -311,9 +408,9 @@ export function registerWorkspaceRoutes(
     try {
       const anonId = getAnonId(req, res);
       if (!anonId) return;
-      const session = findOwnedSession(String(req.params.id), anonId);
+      const session = await findOwnedSessionAsync(String(req.params.id), anonId);
       if (!session) {
-        return res.status(404).json({ error: 'Session not found. It may have expired after a server restart.' });
+        return res.status(404).json({ error: 'Session not found. It may have been deleted.' });
       }
       const parsed = z
         .object({
@@ -388,19 +485,20 @@ export function registerWorkspaceRoutes(
         }
       );
       session.updatedAt = createdAt;
+      await persistSession(session);
       res.json({ session });
     } catch (err) {
       handleError(res, err);
     }
   });
 
-  app.post('/api/sessions/:id/quiz/submit', (req: Request, res: Response) => {
+  app.post('/api/sessions/:id/quiz/submit', async (req: Request, res: Response) => {
     try {
       const anonId = getAnonId(req, res);
       if (!anonId) return;
-      const session = findOwnedSession(String(req.params.id), anonId);
+      const session = await findOwnedSessionAsync(String(req.params.id), anonId);
       if (!session) {
-        return res.status(404).json({ error: 'Session not found. It may have expired after a server restart.' });
+        return res.status(404).json({ error: 'Session not found. It may have been deleted.' });
       }
       const parsed = z
         .object({
@@ -420,6 +518,7 @@ export function registerWorkspaceRoutes(
       const { attempt } = gradeQuiz(version, parsed.data.answers);
       session.attempts = [attempt, ...session.attempts].slice(0, 30);
       session.updatedAt = attempt.createdAt;
+      await persistSession(session);
       res.json({ session, attempt });
     } catch (err) {
       handleError(res, err);

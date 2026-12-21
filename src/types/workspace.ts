@@ -102,6 +102,17 @@ export interface McqQuestion {
   correctIndex: number;
   explanation: string;
   anchor?: string;
+  topic?: string;
+}
+
+export interface DocSummaryTerm {
+  term: string;
+  definition: string;
+}
+
+export interface DocSummary {
+  points: string[];
+  keyTerms: DocSummaryTerm[];
 }
 
 export interface BankItem {
@@ -204,6 +215,7 @@ export interface DocVersion {
   mcqs: McqQuestion[];
   interview: BankItem[];
   competitive: BankItem[];
+  summary?: DocSummary;
   extractionNotice?: string;
 }
 
@@ -239,7 +251,7 @@ export interface SessionSummary {
   createdAt: string;
 }
 
-export type AssistantTab = 'doubt' | 'mcqs' | 'interview' | 'competitive';
+export type AssistantTab = 'doubt' | 'mcqs' | 'interview' | 'competitive' | 'readiness';
 
 export function latestVersion(session: WorkspaceSession): DocVersion | null {
   return session.versions.length > 0 ? session.versions[session.versions.length - 1] : null;

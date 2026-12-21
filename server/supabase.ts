@@ -6,6 +6,7 @@ import type {
   UploadedDocumentMeta,
   ExamSprintPlanRecord,
 } from '../src/types/study.js';
+import type { WorkspaceSession } from '../src/types/workspace.js';
 
 let cachedClient: SupabaseClient | null = null;
 
@@ -347,6 +348,105 @@ export async function deleteExamPlanRecord(anonId: string, id: string) {
   if (error) throw error;
 }
 
+export async function listExamPlans(anonId: string): Promise<ExamSprintPlanRecord[]> {
+  const client = getClient();
+  if (!client) return [];
+  const { data, error } = await client
+    .from('exam_plans')
+    .select('*')
+    .eq('anonymous_session_id', anonId)
+    .order('updated_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return (data || []).map(mapExamPlanRow);
+}
+
+function mapWorkspaceSessionRow(row: Record<string, unknown>): WorkspaceSession {
+  return {
+    id: String(row.id),
+    anonymousSessionId: String(row.anonymous_session_id),
+    title: String(row.title || 'New Study Session'),
+    track: String(row.track || 'New session'),
+    sourceType: (row.source_type as WorkspaceSession['sourceType']) || 'prompt',
+    sourceName: row.source_name ? String(row.source_name) : undefined,
+    prompt: row.prompt ? String(row.prompt) : undefined,
+    versions: Array.isArray(row.versions) ? (row.versions as WorkspaceSession['versions']) : [],
+    doubts: Array.isArray(row.doubts) ? (row.doubts as WorkspaceSession['doubts']) : [],
+    attempts: Array.isArray(row.attempts) ? (row.attempts as WorkspaceSession['attempts']) : [],
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+export async function listWorkspaceSessions(anonId: string): Promise<WorkspaceSession[]> {
+  const client = getClient();
+  if (!client) return [];
+  const { data, error } = await client
+    .from('workspace_sessions')
+    .select('*')
+    .eq('anonymous_session_id', anonId)
+    .order('updated_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return (data || []).map(mapWorkspaceSessionRow);
+}
+
+export async function getWorkspaceSessionRecord(
+  anonId: string,
+  id: string
+): Promise<WorkspaceSession | null> {
+  const client = getClient();
+  if (!client) return null;
+  const { data, error } = await client
+    .from('workspace_sessions')
+    .select('*')
+    .eq('id', id)
+    .eq('anonymous_session_id', anonId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? mapWorkspaceSessionRow(data) : null;
+}
+
+export async function upsertWorkspaceSessionRecord(
+  anonId: string,
+  session: WorkspaceSession
+): Promise<WorkspaceSession | null> {
+  const client = getClient();
+  if (!client) return null;
+  const payload = {
+    id: session.id,
+    anonymous_session_id: anonId,
+    title: (session.title || 'New Study Session').slice(0, 200),
+    track: session.track || 'New session',
+    source_type: session.sourceType || 'prompt',
+    source_name: session.sourceName ?? null,
+    prompt: session.prompt ?? null,
+    versions: session.versions ?? [],
+    doubts: session.doubts ?? [],
+    attempts: session.attempts ?? [],
+    created_at: session.createdAt,
+    updated_at: session.updatedAt,
+  };
+  const { data, error } = await client
+    .from('workspace_sessions')
+    .upsert(payload, { onConflict: 'id' })
+    .select('*')
+    .single();
+  if (error) throw error;
+  return mapWorkspaceSessionRow(data);
+}
+
+export async function deleteWorkspaceSessionRecord(anonId: string, id: string): Promise<void> {
+  const client = getClient();
+  if (!client) return;
+  const { error } = await client
+    .from('workspace_sessions')
+    .delete()
+    .eq('id', id)
+    .eq('anonymous_session_id', anonId);
+  if (error) throw error;
+}
+
 export async function resetAllSessionData(anonId: string) {
   const client = getClient();
   if (!client) return;
@@ -356,6 +456,7 @@ export async function resetAllSessionData(anonId: string) {
     client.from('documents').delete().eq('anonymous_session_id', anonId),
     client.from('study_sessions').delete().eq('anonymous_session_id', anonId),
     client.from('exam_plans').delete().eq('anonymous_session_id', anonId),
+    client.from('workspace_sessions').delete().eq('anonymous_session_id', anonId),
   ]);
 }
 

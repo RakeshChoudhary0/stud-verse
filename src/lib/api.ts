@@ -298,6 +298,45 @@ export const api = {
     return res.grade;
   },
 
+  classifyExamInput: async (
+    text: string,
+    language: LanguageCode
+  ): Promise<{ mode: 'question' | 'doubt'; reason: string }> => {
+    return requestJson('/api/ai/classify-exam-input', {
+      method: 'POST',
+      body: JSON.stringify({ text, language }),
+    });
+  },
+
+  askExamDoubt: async (payload: {
+    question: string;
+    notes: string;
+    language: LanguageCode;
+    style?: AnswerStyle;
+    thread?: Array<{ role: 'user' | 'assistant'; text: string }>;
+  }): Promise<{
+    answer: string;
+    groundedInSource: boolean;
+    sources: Array<{ quote: string; lineRef: string }>;
+    language: LanguageCode;
+  }> => {
+    return requestJson('/api/ai/exam-doubt', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getExamSuggestions: async (
+    notes: string,
+    language: LanguageCode
+  ): Promise<string[]> => {
+    const res = await requestJson<{ prompts: string[] }>('/api/ai/exam-suggestions', {
+      method: 'POST',
+      body: JSON.stringify({ notes, language }),
+    });
+    return res.prompts;
+  },
+
   // Optional Supabase cloud sync helpers (fail silently into local fallback)
   syncData: () =>
     requestJson<{
@@ -309,6 +348,11 @@ export const api = {
         examPlans?: ExamSprintPlanRecord[];
       } | null;
     }>('/api/data/sync'),
+
+  listExamPlansCloud: () =>
+    requestJson<{ configured: boolean; storage?: 'supabase' | 'file'; plans: ExamSprintPlanRecord[] }>(
+      '/api/data/exam-plans'
+    ),
 
   saveExamPlanCloud: (plan: ExamSprintPlanRecord) =>
     requestJson<{ configured: boolean; plan: ExamSprintPlanRecord | null }>('/api/data/exam-plans', {

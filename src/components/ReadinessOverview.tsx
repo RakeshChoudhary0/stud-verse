@@ -1,5 +1,6 @@
 import React from 'react';
 import { PenLine, CheckSquare, Loader2 } from 'lucide-react';
+import { CountUpNumber } from './polish/MotionPrimitives';
 import type {
   ExamAnswerConfidence,
   ExamQuestionCluster,
@@ -17,6 +18,7 @@ interface ReadinessOverviewProps {
   practicingUnit?: string | null;
   onPracticeUnit?: (unit: string, mustDoQuestions: ExamQuestionCluster[]) => void;
   onOpenQuestion?: (question: ExamQuestionCluster) => void;
+  compact?: boolean;
 }
 
 const COLOR_STYLES: Record<
@@ -25,23 +27,23 @@ const COLOR_STYLES: Record<
 > = {
   green: {
     dot: 'bg-emerald-500',
-    text: 'text-emerald-700 dark:text-emerald-400',
-    bar: 'bg-emerald-500',
-    border: 'border-emerald-200 dark:border-emerald-900/60',
+    text: 'text-emerald-700',
+    bar: 'bg-[#40E0D0]',
+    border: 'border-emerald-200',
     label: 'Ready',
   },
   amber: {
     dot: 'bg-amber-500',
-    text: 'text-amber-700 dark:text-amber-400',
+    text: 'text-amber-700',
     bar: 'bg-amber-500',
-    border: 'border-amber-200 dark:border-amber-900/60',
+    border: 'border-amber-200',
     label: 'In progress',
   },
   red: {
     dot: 'bg-red-500',
-    text: 'text-red-700 dark:text-red-400',
+    text: 'text-red-700',
     bar: 'bg-red-500',
-    border: 'border-red-200 dark:border-red-900/60',
+    border: 'border-red-200',
     label: 'Needs focus',
   },
 };
@@ -53,37 +55,38 @@ export const ReadinessOverview: React.FC<ReadinessOverviewProps> = ({
   practicingUnit,
   onPracticeUnit,
   onOpenQuestion,
+  compact = false,
 }) => {
   if (!readiness.hasExamData) return null;
 
-  const size = 128;
-  const strokeWidth = 10;
+  const size = compact ? 96 : 128;
+  const strokeWidth = compact ? 8 : 10;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const pct = Math.max(0, Math.min(100, readiness.readinessPercent));
   const strokeDashoffset = circumference - (pct / 100) * circumference;
 
-  const ringColor =
-    pct >= 70
-      ? 'text-emerald-500'
-      : pct >= 35
-      ? 'text-amber-500'
-      : 'text-blue-600 dark:text-blue-500';
+  const ringStroke =
+    pct >= 70 ? '#40E0D0' : pct >= 35 ? '#f59e0b' : '#00BFFF';
 
   const getConfText = (qId: string) => {
     const c = confidenceMap[qId];
-    if (c === 'know') return { label: t.examSprint.confKnow, cls: 'text-emerald-700 dark:text-emerald-400' };
-    if (c === 'shaky') return { label: t.examSprint.confShaky, cls: 'text-amber-700 dark:text-amber-400' };
-    if (c === 'dont_know') return { label: t.examSprint.confDontKnow, cls: 'text-red-700 dark:text-red-400' };
+    if (c === 'know') return { label: t.examSprint.confKnow, cls: 'text-emerald-700' };
+    if (c === 'shaky') return { label: t.examSprint.confShaky, cls: 'text-amber-700' };
+    if (c === 'dont_know') return { label: t.examSprint.confDontKnow, cls: 'text-red-700' };
     return null;
   };
 
   return (
-    <div className="space-y-6">
+    <div className={compact ? 'space-y-4' : 'space-y-6'}>
       {/* Top Row: Readiness Ring + Today's Focus */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className={compact ? 'space-y-4' : 'grid grid-cols-1 lg:grid-cols-12 gap-5'}>
         {/* Readiness Ring */}
-        <section className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex items-center gap-6">
+        <section
+          className={`${
+            compact ? 'p-4 gap-4' : 'lg:col-span-5 p-6 gap-6'
+          } rounded-xl border border-[#E2E8F0] bg-white flex items-center`}
+        >
           <div className="relative shrink-0" style={{ width: size, height: size }}>
             <svg
               width={size}
@@ -98,7 +101,7 @@ export const ReadinessOverview: React.FC<ReadinessOverviewProps> = ({
                 r={radius}
                 fill="none"
                 strokeWidth={strokeWidth}
-                className="stroke-slate-100 dark:stroke-slate-800"
+                stroke="#E2E8F0"
               />
               <circle
                 cx={size / 2}
@@ -109,58 +112,69 @@ export const ReadinessOverview: React.FC<ReadinessOverviewProps> = ({
                 strokeLinecap="round"
                 strokeDasharray={circumference}
                 strokeDashoffset={strokeDashoffset}
-                className={`stroke-current transition-all duration-500 ${ringColor}`}
+                stroke={ringStroke}
+                className="transition-all duration-500"
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-50">
-                {pct}%
+              <span
+                className={`${
+                  compact ? 'text-[22px]' : 'text-[32px]'
+                } font-semibold font-mono tabular-nums text-[#0F172A]`}
+              >
+                <CountUpNumber value={pct} suffix="%" />
               </span>
             </div>
           </div>
 
           <div className="space-y-1.5 min-w-0">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-sm font-semibold text-[#0F172A]">
               {t.examSprint.expectedMarksCovered.replace('{pct}', String(pct))}
             </h2>
-            <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-mono tabular-nums text-slate-600">
               {readiness.coveredMarks} / {readiness.totalMarks} marks marked {t.examSprint.confKnow}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed pt-1">
+            <p className="text-xs text-slate-500 leading-relaxed pt-1">
               {t.examSprint.combinedSignalNote}
             </p>
           </div>
         </section>
 
         {/* Today's Focus — next 3 questions from Shaky + Don't know + Must do */}
-        <section className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+        <section
+          className={`${
+            compact ? 'p-4' : 'lg:col-span-7 p-6'
+          } rounded-xl border border-[#E2E8F0] bg-white space-y-3.5`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm sm:text-base font-semibold text-[#0F172A]">
               {t.examSprint.todaysFocusTitle}
             </h2>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
+            <span className="text-xs text-slate-500">
               {t.examSprint.todaysFocusSubtitle}
             </span>
           </div>
 
           {readiness.todaysFocus.length === 0 ? (
-            <p className="text-sm text-emerald-700 dark:text-emerald-400 py-4">
+            <p className="text-sm text-emerald-700 py-3">
               {t.examSprint.allMarkedKnow}
             </p>
           ) : (
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            <ul className="divide-y divide-[#E2E8F0]">
               {readiness.todaysFocus.map((q) => {
                 const conf = getConfText(q.id);
                 return (
                   <li
                     key={q.id}
-                    className="py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                    className={`py-3 first:pt-1 last:pb-1 flex ${
+                      compact ? 'flex-col' : 'flex-col sm:flex-row sm:items-center'
+                    } justify-between gap-2.5`}
                   >
                     <div className="min-w-0 space-y-1">
-                      <p className="text-xs flex flex-wrap items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                      <p className="text-xs flex flex-wrap items-center gap-1.5 text-slate-500">
                         {q.tag === 'must' && (
                           <>
-                            <span className="text-red-700 dark:text-red-400 font-semibold">
+                            <span className="text-red-700 font-semibold">
                               {t.examSprint.tagMust}
                             </span>
                             <span aria-hidden="true">·</span>
@@ -176,7 +190,7 @@ export const ReadinessOverview: React.FC<ReadinessOverviewProps> = ({
                           </>
                         )}
                       </p>
-                      <p className="text-sm font-medium text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">
+                      <p className="text-sm font-medium text-[#0F172A] leading-snug line-clamp-2">
                         {q.question}
                       </p>
                     </div>
@@ -185,7 +199,7 @@ export const ReadinessOverview: React.FC<ReadinessOverviewProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenQuestion(q)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-blue-200 dark:border-blue-900/60 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-center"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#87CEFA] bg-[#87CEFA]/20 text-[#0F172A] hover:bg-[#87CEFA]/35 transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-center"
                       >
                         <PenLine className="h-3.5 w-3.5" />
                         {t.examSprint.writeAnswer}
@@ -200,12 +214,12 @@ export const ReadinessOverview: React.FC<ReadinessOverviewProps> = ({
       </div>
 
       {/* Units colour-coded green / amber / red */}
-      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+      <section className={`${compact ? 'p-4' : 'p-6'} rounded-xl border border-[#E2E8F0] bg-white space-y-4`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+          <h2 className="text-sm sm:text-base font-semibold text-[#0F172A]">
             {t.examSprint.unitReadinessTitle}
           </h2>
-          <p className="text-xs flex items-center gap-3 text-slate-500 dark:text-slate-400">
+          <p className="text-xs flex flex-wrap items-center gap-3 text-slate-500">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               Ready
@@ -221,22 +235,22 @@ export const ReadinessOverview: React.FC<ReadinessOverviewProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className={compact ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 md:grid-cols-2 gap-4'}>
           {readiness.units.map((u) => {
             const st = COLOR_STYLES[u.color];
             const isPracticing = practicingUnit === u.unit;
             return (
               <div
                 key={u.unit}
-                className={`rounded-lg border ${st.border} bg-slate-50/40 dark:bg-slate-950/40 p-4 space-y-3`}
+                className={`rounded-lg border ${st.border} bg-[#F7FAFC] p-4 space-y-3`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-[#0F172A] flex items-center gap-2">
                       <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${st.dot}`} />
                       <span className="truncate">{u.unit}</span>
                     </h3>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1.5 font-mono tabular-nums">
+                    <p className="mt-1 text-xs text-slate-500 flex flex-wrap items-center gap-1.5 font-mono tabular-nums">
                       <span className={`font-sans font-medium ${st.text}`}>{st.label}</span>
                       <span aria-hidden="true">·</span>
                       <span>{u.knowMarks}/{u.totalMarks}m</span>
@@ -250,7 +264,7 @@ export const ReadinessOverview: React.FC<ReadinessOverviewProps> = ({
                       type="button"
                       disabled={Boolean(practicingUnit)}
                       onClick={() => onPracticeUnit(u.unit, u.mustDoQuestions)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#87CEFA] hover:bg-[#87CEFA]/15 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       {isPracticing ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -263,15 +277,15 @@ export const ReadinessOverview: React.FC<ReadinessOverviewProps> = ({
                 </div>
 
                 {/* Progress bar */}
-                <div className="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
+                <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${st.bar}`}
                     style={{ width: `${Math.max(0, Math.min(100, u.coveragePercent))}%` }}
                   />
                 </div>
 
-                {/* Combined signals line (never claims clicks alone prove confusion) */}
-                <p className="text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-1.5">
+                {/* Combined signals line */}
+                <p className="text-xs text-slate-600 flex flex-wrap items-center gap-1.5">
                   <span>{u.knowCount} {t.examSprint.confKnow}</span>
                   <span aria-hidden="true">·</span>
                   <span>{u.shakyCount} {t.examSprint.confShaky}</span>
@@ -280,7 +294,7 @@ export const ReadinessOverview: React.FC<ReadinessOverviewProps> = ({
                   {u.quizMistakes > 0 && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span className="text-red-700 dark:text-red-400">
+                      <span className="text-red-700">
                         {u.quizMistakes} quiz {u.quizMistakes === 1 ? 'mistake' : 'mistakes'}
                       </span>
                     </>
@@ -288,7 +302,7 @@ export const ReadinessOverview: React.FC<ReadinessOverviewProps> = ({
                   {u.difficultSentences > 0 && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span className="text-amber-700 dark:text-amber-400">
+                      <span className="text-amber-700">
                         {u.difficultSentences} difficult {u.difficultSentences === 1 ? 'note' : 'notes'}
                       </span>
                     </>

@@ -282,9 +282,9 @@ export function Sidebar({
               disabled={creating || extracting}
               aria-label="Start study session"
               title="Start study session"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#00BFFF] text-white shadow-[0_8px_18px_-8px_rgba(0,191,255,0.95)] transition-colors hover:bg-[#00a6e0] disabled:opacity-50"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#00BFFF] text-[#0F172A] elev-soft transition-colors hover:bg-[#00aee8] disabled:opacity-50"
             >
-              {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
+              {creating ? <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} /> : <ArrowUp className="h-4 w-4" strokeWidth={1.75} />}
             </button>
           </div>
         </div>

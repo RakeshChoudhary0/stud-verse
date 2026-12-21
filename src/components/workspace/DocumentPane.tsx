@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   FileText,
   History,
   Layers,
@@ -7,6 +8,7 @@ import {
   Paperclip,
   RefreshCw,
   SendHorizonal,
+  Target,
   X,
 } from 'lucide-react';
 import {
@@ -21,6 +23,7 @@ import {
 } from '../../types/workspace';
 import { DiagramView } from './DiagramView';
 import { extractUploadText } from '../../lib/workspaceFile';
+import { useLenisScroll } from '../polish/useLenisScroll';
 import { normalizeCodeBlock } from '../../lib/codeCard';
 
 interface DocumentPaneProps {
@@ -37,6 +40,8 @@ interface DocumentPaneProps {
   }) => Promise<void>;
   onRegenerate: () => Promise<void>;
   revising: boolean;
+  onPrepareExam?: () => void;
+  scrollToTopicQuery?: { query: string; tick: number } | null;
 }
 
 function SourceModeBadge({
@@ -336,7 +341,8 @@ function TopicCardView({
   return (
     <section
       aria-label={topic.title}
-      className={`glass rounded-2xl border bg-white/70 p-3.5 sm:p-4 ${
+      data-topic-title={topic.title.toLowerCase()}
+      className={`glass rounded-2xl border bg-white/70 p-3.5 sm:p-4 transition-colors ${
         active ? 'line-active border-[#40E0D0]' : 'border-[#E2E8F0]'
       }`}
     >
@@ -464,7 +470,10 @@ function BlockRow({
   if (kind === 'heading') {
     const level = block.level || 2;
     return (
-      <div className={level === 1 ? 'mt-2 first:mt-0' : 'mt-6 first:mt-0'}>
+      <div
+        data-topic-title={(block.text || '').toLowerCase()}
+        className={level === 1 ? 'mt-2 first:mt-0' : 'mt-6 first:mt-0'}
+      >
         <p
           className={`font-display font-bold tracking-tight text-[#0F172A] ${
             level === 1
@@ -577,9 +586,75 @@ function StudyContent({
       !consumedDiagrams.has(i) && (!d.afterBlockLine || !blockLines.has(d.afterBlockLine))
   );
 
+  const summary =
+    !version.isGreeting &&
+    version.summary &&
+    (version.summary.points.length > 0 || version.summary.keyTerms.length > 0)
+      ? version.summary
+      : null;
+
   return (
     <div className="space-y-5">
-      {/* Roadmap / Syllabus first */}
+      {/* Summary card at the top of Structured Study */}
+      {summary ? (
+        <section
+          aria-label="Summary"
+          className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#87CEFA]/20 text-[#0369a1]">
+                <BookOpen className="h-3.5 w-3.5" />
+              </span>
+              <h3 className="font-display text-[14px] font-bold tracking-tight text-[#0F172A]">
+                Summary
+              </h3>
+            </div>
+            <span className="text-[10.5px] text-slate-500">
+              {summary.points.length} points · {summary.keyTerms.length} key terms
+            </span>
+          </div>
+
+          {summary.points.length > 0 ? (
+            <ul className="mt-3 space-y-1.5">
+              {summary.points.map((point, idx) => (
+                <li
+                  key={idx}
+                  className="flex gap-2.5 text-[12.5px] leading-5 text-slate-700"
+                >
+                  <span className="mt-[8px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#40E0D0]" />
+                  <span className="min-w-0 flex-1">{point}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          {summary.keyTerms.length > 0 ? (
+            <div className="mt-4 border-t border-[#E2E8F0] pt-3.5">
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                Key terms
+              </p>
+              <dl className="grid gap-2 sm:grid-cols-2">
+                {summary.keyTerms.map((item, idx) => (
+                  <div
+                    key={`${item.term}-${idx}`}
+                    className="rounded-xl border border-[#E2E8F0] bg-[#F7FAFC] px-3 py-2"
+                  >
+                    <dt className="text-[11.5px] font-semibold text-[#0F172A]">
+                      {item.term}
+                    </dt>
+                    <dd className="mt-0.5 text-[11px] leading-4 text-slate-600">
+                      {item.definition}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {/* Roadmap / Syllabus */}
       {version.roadmap.length > 0 ? (
         <section aria-label="Roadmap and syllabus">
           <div className="mb-2 flex items-center justify-between">
@@ -697,6 +772,8 @@ export function DocumentPane({
   onRevise,
   onRegenerate,
   revising,
+  onPrepareExam,
+  scrollToTopicQuery,
 }: DocumentPaneProps) {
   const [view, setView] = useState<'structured' | 'raw'>('structured');
   const [instruction, setInstruction] = useState('');
@@ -714,6 +791,33 @@ export function DocumentPane({
 
   const versions = session.versions;
   const latest = versions[versions.length - 1] || null;
+  const [readingProgressPct, setReadingProgressPct] = useState(0);
+  const totalDocPages = Math.max(
+    1,
+    latest ? Math.ceil(countParagraphs(latest) / 3) : 1
+  );
+  const currentDocPage = Math.max(
+    1,
+    Math.min(totalDocPages, Math.ceil((readingProgressPct / 100) * totalDocPages) || 1)
+  );
+
+  useLenisScroll(bodyRef, view === 'structured');
+
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const onScroll = () => {
+      const max = el.scrollHeight - el.clientHeight;
+      if (max <= 0) {
+        setReadingProgressPct(100);
+        return;
+      }
+      setReadingProgressPct(Math.max(0, Math.min(100, Math.round((el.scrollTop / max) * 100))));
+    };
+    onScroll();
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, [session.id, versions.length, view]);
 
   useEffect(() => {
     if (session.versions.length > prevVersionCount.current && bodyRef.current) {
@@ -721,6 +825,45 @@ export function DocumentPane({
     }
     prevVersionCount.current = session.versions.length;
   }, [session.versions.length]);
+
+  useEffect(() => {
+    if (!scrollToTopicQuery?.query || !bodyRef.current) return;
+    setView('structured');
+    const tokens = scrollToTopicQuery.query
+      .toLowerCase()
+      .split(/[\s,:/\-()]+/)
+      .filter((tok) => tok.length >= 3);
+    if (tokens.length === 0) return;
+
+    const timer = window.setTimeout(() => {
+      const container = bodyRef.current;
+      if (!container) return;
+      const candidates = Array.from(
+        container.querySelectorAll<HTMLElement>('[data-topic-title]')
+      );
+      let bestEl: HTMLElement | null = null;
+      let bestScore = 0;
+      for (const el of candidates) {
+        const title = el.dataset.topicTitle || '';
+        let score = 0;
+        if (title.includes(scrollToTopicQuery.query.toLowerCase())) score += 5;
+        for (const tok of tokens) {
+          if (title.includes(tok)) score += 1;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          bestEl = el;
+        }
+      }
+      if (bestEl) {
+        bestEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        bestEl.classList.add('sentence-sweep');
+        window.setTimeout(() => bestEl?.classList.remove('sentence-sweep'), 1400);
+      }
+    }, 120);
+
+    return () => window.clearTimeout(timer);
+  }, [scrollToTopicQuery?.tick, scrollToTopicQuery?.query]);
 
   const handleFile = async (picked: File | undefined) => {
     if (!picked) return;
@@ -800,23 +943,37 @@ export function DocumentPane({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void onRegenerate()}
-          disabled={revising || !latest}
-          title="Regenerate this document with live AI. This adds a new version and skips the cache."
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#87CEFA]/70 bg-white px-3 py-1.5 text-[11px] font-semibold text-[#0369a1] transition-colors hover:bg-[#87CEFA]/15 disabled:opacity-50"
-        >
-          {revising ? (
-            <Loader2 className="h-3 w-3 animate-spin" />
-          ) : (
-            <RefreshCw className="h-3 w-3" />
-          )}
-          Regenerate with AI
-        </button>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {onPrepareExam && latest && latest.rawSource.trim().length > 0 ? (
+            <button
+              type="button"
+              onClick={onPrepareExam}
+              title="Open a new Exam Sprint plan with this session's source text as My Notes"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#40E0D0] bg-[#40E0D0]/15 px-3 py-1.5 text-[11px] font-semibold text-[#0F172A] transition-colors hover:bg-[#40E0D0]/30 cursor-pointer"
+            >
+              <Target className="h-3 w-3 text-[#0f766e]" />
+              Prepare for exam from this
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => void onRegenerate()}
+            disabled={revising || !latest}
+            title="Regenerate this document with live AI. This adds a new version and skips the cache."
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#87CEFA]/70 bg-white px-3 py-1.5 text-[11px] font-semibold text-[#0369a1] transition-colors hover:bg-[#87CEFA]/15 disabled:opacity-50"
+          >
+            {revising ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <RefreshCw className="h-3 w-3" />
+            )}
+            Regenerate with AI
+          </button>
+        </div>
 
         <div
-          className="inline-flex shrink-0 items-center rounded-full border border-[#E2E8F0] bg-white/90 p-1"
+          className="inline-flex shrink-0 items-center rounded-full border border-[#E2E8F0] bg-white p-1"
           role="tablist"
           aria-label="Document view"
         >
@@ -825,13 +982,13 @@ export function DocumentPane({
             role="tab"
             aria-selected={view === 'structured'}
             onClick={() => setView('structured')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold transition-colors ${
               view === 'structured'
-                ? 'bg-[#00BFFF] text-white shadow-sm'
-                : 'text-slate-500 hover:text-[#0F172A]'
+                ? 'bg-[#00BFFF] text-[#0F172A]'
+                : 'text-slate-600 hover:text-[#0F172A]'
             }`}
           >
-            <Layers className="h-3 w-3" />
+            <Layers className="h-3.5 w-3.5" strokeWidth={1.75} />
             Structured Study
           </button>
           <button
@@ -839,17 +996,25 @@ export function DocumentPane({
             role="tab"
             aria-selected={view === 'raw'}
             onClick={() => setView('raw')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold transition-colors ${
               view === 'raw'
-                ? 'bg-[#00BFFF] text-white shadow-sm'
-                : 'text-slate-500 hover:text-[#0F172A]'
+                ? 'bg-[#00BFFF] text-[#0F172A]'
+                : 'text-slate-600 hover:text-[#0F172A]'
             }`}
           >
-            <FileText className="h-3 w-3" />
+            <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
             Raw Source
           </button>
         </div>
       </header>
+
+      {/* Thin reading-progress bar at top of page area */}
+      <div className="h-[2px] w-full shrink-0 bg-[#E2E8F0]/70" aria-hidden="true">
+        <div
+          className="h-full bg-[#40E0D0] transition-[width] duration-150 ease-out"
+          style={{ width: `${readingProgressPct}%` }}
+        />
+      </div>
 
       {/* Body */}
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-7 sm:py-6">
@@ -903,27 +1068,39 @@ export function DocumentPane({
               const isLatest = idx === versions.length - 1;
               if (isLatest) {
                 return (
-                  <section key={version.id} className="animate-fade-up" aria-label={`Version ${version.version}`}>
-                    <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-[#40E0D0]/50 bg-[#40E0D0]/10 px-3 py-2">
-                      <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-[#0f766e] ring-1 ring-[#40E0D0]/50">
+                  <section
+                    key={version.id}
+                    className="book-page animate-fade-up p-5 sm:p-8"
+                    aria-label={`Version ${version.version}`}
+                  >
+                    <div className="mb-5 flex flex-wrap items-center gap-2 rounded-[10px] border border-[#E2E8F0] bg-[#F7FAFC] px-3 py-2">
+                      <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[12px] font-medium tabular-nums text-[#0F172A] border border-[#E2E8F0]">
                         v{version.version}
                       </span>
-                      <span className="text-[11px] font-semibold text-[#0F172A]">
-                        Latest version · active for anchors and Pane 3
+                      <span className="text-[12px] font-medium text-slate-700">
+                        Latest edition · active for anchors and doubts
                       </span>
                       <SourceModeBadge mode={version.sourceMode} reason={version.fallbackReason} />
                       {version.instruction ? (
-                        <span className="w-full truncate text-[10.5px] text-slate-500 sm:ml-auto sm:w-auto">
+                        <span className="w-full truncate text-[12px] text-slate-500 sm:ml-auto sm:w-auto">
                           {version.instruction}
                         </span>
                       ) : null}
                     </div>
-                    <StudyContent
-                      version={version}
-                      interactive
-                      selectedTargets={selectedTargets}
-                      onToggleTarget={onToggleTarget}
-                    />
+                    <div className="font-serif-reading text-[18px] leading-[1.8] max-w-[68ch] mx-auto">
+                      <StudyContent
+                        version={version}
+                        interactive
+                        selectedTargets={selectedTargets}
+                        onToggleTarget={onToggleTarget}
+                      />
+                    </div>
+                    <div className="mt-6 flex items-center justify-between border-t border-[#E2E8F0] pt-3 font-mono text-[12px] tabular-nums text-slate-500">
+                      <span>{session.track}</span>
+                      <span>
+                        Page {currentDocPage} of {totalDocPages}
+                      </span>
+                    </div>
                   </section>
                 );
               }
@@ -1023,9 +1200,9 @@ export function DocumentPane({
             type="button"
             onClick={() => void handleRevise()}
             disabled={revising || extracting}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[#00BFFF] px-3.5 text-[12px] font-semibold text-white shadow-[0_8px_18px_-10px_rgba(0,191,255,0.95)] transition-colors hover:bg-[#00a6e0] disabled:opacity-50"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] bg-[#00BFFF] px-3.5 text-[12px] font-semibold text-[#0F172A] transition-colors hover:bg-[#00aee8] disabled:opacity-50"
           >
-            {revising ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <SendHorizonal className="h-3.5 w-3.5" />}
+            {revising ? <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} /> : <SendHorizonal className="h-4 w-4" strokeWidth={1.75} />}
             <span className="hidden sm:inline">{revising ? 'Revising' : 'Revise'}</span>
           </button>
         </div>

@@ -126,6 +126,7 @@ export interface SavedConcept {
   id: string;
   anonymousSessionId: string;
   studySessionId: string | null;
+  planId?: string | null;
   originalSentence: string;
   explanation: LineLensExplanation;
   topic: string;
@@ -385,6 +386,8 @@ export interface ExamSprintPlanRecord {
   studyStatus: Record<string, ExamAnswerConfidence>;
   dailyPlan: Record<string, unknown> | null;
   paperPattern: ExamPlanPaperPattern | null;
+  sourceSessionId?: string | null;
+  sourceSessionTitle?: string | null;
 }
 
 export type AnswerStyle = 'exam' | 'simple';

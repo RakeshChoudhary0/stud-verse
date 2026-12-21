@@ -1,5 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   Upload,
   Plus,
   Trash2,
@@ -50,6 +51,7 @@ import { ExamSprintPlanTab } from './ExamSprintPlanTab';
 import { MyPlansView } from './MyPlansView';
 import { PreviousPlanSummary } from './PreviousPlanSummary';
 import { PaperPatternEditor } from './PaperPatternEditor';
+import { ExamTopicQuizPicker } from './ExamTopicQuizPicker';
 import { QuestionListSkeleton } from './Skeletons';
 import { createSampleExamBundle } from '../data/sampleExam';
 import { computePatternCoverage } from '../lib/paperPattern';
@@ -144,24 +146,20 @@ const SourceField: React.FC<SourceFieldProps> = ({
   };
 
   return (
-    <div className="space-y-2 pt-5 first:pt-0 border-t first:border-t-0 border-slate-100 dark:border-slate-800">
+    <div className="space-y-2 pt-5 first:pt-0 border-t first:border-t-0 border-slate-100">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor={id}
-          className="text-sm font-medium text-slate-900 dark:text-slate-100 flex items-center gap-2"
+          className="text-sm font-medium text-[#0F172A] flex items-center gap-2"
         >
           <span>{label}</span>
           <span
-            className={`text-xs font-normal ${
-              required
-                ? 'text-blue-600 dark:text-blue-400'
-                : 'text-slate-400 dark:text-slate-500'
-            }`}
+            className={`text-xs font-normal ${ required ? 'text-[#0369a1]' : 'text-slate-400' }`}
           >
             {required ? requiredLabel : optionalLabel}
           </span>
           {fileName && (
-            <span className="text-xs font-normal text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
+            <span className="text-xs font-normal text-slate-500 truncate max-w-[180px]">
               · {fileName}
             </span>
           )}
@@ -169,11 +167,7 @@ const SourceField: React.FC<SourceFieldProps> = ({
 
         <div className="flex items-center gap-3">
           <span
-            className={`text-xs font-mono tabular-nums ${
-              overLimit
-                ? 'text-red-600 dark:text-red-400'
-                : 'text-slate-500 dark:text-slate-400'
-            }`}
+            className={`text-xs font-mono tabular-nums ${ overLimit ? 'text-red-600' : 'text-slate-500' }`}
           >
             {count.toLocaleString()}/{MAX_SOURCE_CHARS.toLocaleString()}
           </span>
@@ -189,7 +183,7 @@ const SourceField: React.FC<SourceFieldProps> = ({
             type="button"
             disabled={loading}
             onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] text-slate-700 hover:bg-slate-100 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
           >
             {loading ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -210,11 +204,11 @@ const SourceField: React.FC<SourceFieldProps> = ({
           if (error) setError(null);
         }}
         placeholder={placeholder}
-        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 resize-y"
+        className="w-full rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] px-3.5 py-2.5 text-sm leading-relaxed text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#87CEFA]/50 resize-y"
       />
 
       {error && (
-        <p className="flex items-start gap-1.5 text-xs text-red-600 dark:text-red-400">
+        <p className="flex items-start gap-1.5 text-xs text-red-600">
           <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
           <span>{error}</span>
         </p>
@@ -257,7 +251,7 @@ const PastPaperRow: React.FC<PastPaperRowProps> = ({ paper, onUpdate, onRemove }
   };
 
   return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 p-4 space-y-3">
+    <div className="rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
           <input
@@ -266,10 +260,10 @@ const PastPaperRow: React.FC<PastPaperRowProps> = ({ paper, onUpdate, onRemove }
             onChange={(e) => onUpdate({ year: e.target.value })}
             placeholder="Year (e.g., 2024)"
             aria-label="Paper year"
-            className="w-36 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            className="w-36 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#87CEFA]/50"
           />
           {paper.fileName && (
-            <span className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[160px]">
+            <span className="text-xs text-slate-500 truncate max-w-[160px]">
               {paper.fileName}
             </span>
           )}
@@ -277,11 +271,7 @@ const PastPaperRow: React.FC<PastPaperRowProps> = ({ paper, onUpdate, onRemove }
 
         <div className="flex items-center gap-2.5">
           <span
-            className={`text-xs font-mono tabular-nums ${
-              count > MAX_SOURCE_CHARS
-                ? 'text-red-600 dark:text-red-400'
-                : 'text-slate-500 dark:text-slate-400'
-            }`}
+            className={`text-xs font-mono tabular-nums ${ count > MAX_SOURCE_CHARS ? 'text-red-600' : 'text-slate-500' }`}
           >
             {count.toLocaleString()}/{MAX_SOURCE_CHARS.toLocaleString()}
           </span>
@@ -296,7 +286,7 @@ const PastPaperRow: React.FC<PastPaperRowProps> = ({ paper, onUpdate, onRemove }
             type="button"
             disabled={loading}
             onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
           >
             {loading ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -309,7 +299,7 @@ const PastPaperRow: React.FC<PastPaperRowProps> = ({ paper, onUpdate, onRemove }
             type="button"
             onClick={onRemove}
             aria-label="Remove paper"
-            className="rounded-lg p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -324,11 +314,11 @@ const PastPaperRow: React.FC<PastPaperRowProps> = ({ paper, onUpdate, onRemove }
           if (error) setError(null);
         }}
         placeholder="Paste the previous year paper text here, or upload PDF/DOCX above..."
-        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 resize-y"
+        className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm leading-relaxed text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#87CEFA]/50 resize-y"
       />
 
       {error && (
-        <p className="flex items-start gap-1.5 text-xs text-red-600 dark:text-red-400">
+        <p className="flex items-start gap-1.5 text-xs text-red-600">
           <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
           <span>{error}</span>
         </p>
@@ -379,6 +369,23 @@ interface ExamSprintViewProps {
     id: string,
     updates: { isUnderstood?: boolean; isDifficult?: boolean }
   ) => void;
+  initialMode?: 'list' | 'setup' | 'active';
+  externalLineLens?: boolean;
+  selectedSentenceExternal?: string | null;
+  onSelectSentenceExternal?: (sentence: string, contextText: string, topic: string) => void;
+  onOpenInLearning?: (sessionId: string, unit: string, question: string) => void;
+  onAnswerModeChange?: (isOpen: boolean) => void;
+  externalCommand?:
+    | { action: 'list'; tick: number }
+    | {
+        action: 'setup';
+        prefill?: { subjectName: string; notes: string; sourceSessionId?: string; sourceSessionTitle?: string };
+        tick: number;
+      }
+    | { action: 'open'; planId: string; tick: number }
+    | { action: 'question'; planId: string; question: ExamQuestionCluster; tick: number }
+    | { action: 'back'; tick: number }
+    | null;
 }
 
 export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
@@ -405,16 +412,45 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
   onRecordSelection,
   onSaveConcept,
   onToggleConceptStatus,
+  initialMode = 'list',
+  externalLineLens = false,
+  selectedSentenceExternal,
+  onSelectSentenceExternal,
+  onOpenInLearning,
+  onAnswerModeChange,
+  externalCommand = null,
 }) => {
-  const [mode, setMode] = useState<'list' | 'setup' | 'results' | 'previous' | 'answer'>('list');
-  const [setupDraft, setSetupDraft] = useState<ExamSprintSetup>(() => emptySetup());
-  const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
-  const [activeSubTab, setActiveSubTab] = useState<'questions' | 'plan'>('questions');
+  const initialActivePlan =
+    initialMode === 'active'
+      ? plans.find((p) => p.id === activePlanId) ?? null
+      : null;
+
+  const [mode, setMode] = useState<'list' | 'setup' | 'results' | 'previous' | 'answer'>(() => {
+    if (initialMode === 'setup') return 'setup';
+    if (initialMode === 'active' && initialActivePlan) {
+      const effective = getEffectivePlanStatus(initialActivePlan);
+      if (effective === 'completed') return 'previous';
+      return initialActivePlan.questions ? 'results' : 'setup';
+    }
+    return 'list';
+  });
+  const [setupDraft, setSetupDraft] = useState<ExamSprintSetup>(() =>
+    initialActivePlan ? planToSetup(initialActivePlan) : emptySetup()
+  );
+  const [draftSourceSession, setDraftSourceSession] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  const [editingPlanId, setEditingPlanId] = useState<string | null>(() =>
+    initialActivePlan ? initialActivePlan.id : null
+  );
+  const [activeSubTab, setActiveSubTab] = useState<'questions' | 'plan' | 'pattern'>('questions');
   const [activeQuestion, setActiveQuestion] = useState<ExamQuestionCluster | null>(null);
   const [answerLoading, setAnswerLoading] = useState(false);
   const [answerError, setAnswerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const lastCommandTickRef = useRef<number>(0);
 
   // Filters
   const [tagFilter, setTagFilter] = useState<'all' | ExamPriorityTag>('all');
@@ -456,9 +492,23 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
     setAnswerError(null);
   };
 
-  const handleStartNewPlan = () => {
+  const handleStartNewPlan = (prefill?: {
+    subjectName: string;
+    notes: string;
+    sourceSessionId?: string;
+    sourceSessionTitle?: string;
+  }) => {
     setEditingPlanId(null);
-    setSetupDraft(emptySetup());
+    setSetupDraft({
+      ...emptySetup(),
+      ...(prefill?.subjectName ? { subjectName: prefill.subjectName } : {}),
+      ...(prefill?.notes ? { notes: prefill.notes } : {}),
+    });
+    setDraftSourceSession(
+      prefill?.sourceSessionId
+        ? { id: prefill.sourceSessionId, title: prefill.sourceSessionTitle || prefill.subjectName }
+        : null
+    );
     setActiveQuestion(null);
     setError(null);
     setMode('setup');
@@ -634,11 +684,14 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
           preset: setupDraft.paperPatternPreset,
           sections: setupDraft.paperPatternSections,
         }),
+        sourceSessionId: existing?.sourceSessionId ?? draftSourceSession?.id ?? null,
+        sourceSessionTitle: existing?.sourceSessionTitle ?? draftSourceSession?.title ?? null,
       };
 
       onSavePlan(savedPlan);
       onSelectPlan(savedPlan.id);
       setEditingPlanId(savedPlan.id);
+      setDraftSourceSession(null);
       setActiveQuestion(null);
       setTagFilter('all');
       setUnitFilter('all');
@@ -778,18 +831,48 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
     });
   }, [result, tagFilter, unitFilter]);
 
+  useEffect(() => {
+    onAnswerModeChange?.(mode === 'answer' && Boolean(activeQuestion));
+  }, [mode, activeQuestion, onAnswerModeChange]);
+
+  useEffect(() => {
+    if (!externalCommand || externalCommand.tick === lastCommandTickRef.current) return;
+    lastCommandTickRef.current = externalCommand.tick;
+    if (externalCommand.action === 'list') {
+      handleOpenMyPlans();
+    } else if (externalCommand.action === 'setup') {
+      handleStartNewPlan(externalCommand.prefill);
+    } else if (externalCommand.action === 'open') {
+      const target = plans.find((p) => p.id === externalCommand.planId);
+      if (target) handleOpenExistingPlan(target);
+    } else if (externalCommand.action === 'question') {
+      const target = plans.find((p) => p.id === externalCommand.planId);
+      if (target) {
+        onSelectPlan(target.id);
+        setEditingPlanId(target.id);
+        setSetupDraft(planToSetup(target));
+        setActiveQuestion(externalCommand.question);
+        setMode('answer');
+        void fetchAnswer(externalCommand.question, explanationLanguage);
+      }
+    } else if (externalCommand.action === 'back' && mode === 'answer') {
+      setMode('results');
+      setActiveQuestion(null);
+    }
+  });
+
   const tagMeta: Record<ExamPriorityTag, { label: string; className: string }> = {
     must: {
       label: t.examSprint.tagMust,
-      className: 'text-red-700 dark:text-red-400 font-semibold',
+      className: 'text-red-700 font-semibold',
     },
     should: {
       label: t.examSprint.tagShould,
-      className: 'text-amber-700 dark:text-amber-400 font-semibold',
+      className: 'text-amber-700 font-semibold',
     },
     if_time: {
       label: t.examSprint.tagIfTime,
-      className: 'text-slate-600 dark:text-slate-400 font-medium',
+      className: 'text-slate-600 font-medium',
     },
   };
 
@@ -834,6 +917,21 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
     const activeTrail = formatScoreTrail(
       attemptsMap[makeExamPracticeKey(openPlan.id, activeQuestion.id)] ?? []
     );
+    const allQuestions = result?.clusters ?? [];
+    const currentIdx = allQuestions.findIndex((q) => q.id === activeQuestion.id);
+    const prevQ = currentIdx > 0 ? allQuestions[currentIdx - 1] : null;
+    const nextQ =
+      currentIdx >= 0 && currentIdx < allQuestions.length - 1
+        ? allQuestions[currentIdx + 1]
+        : null;
+    const railList = allQuestions.map((q) => ({
+      id: q.id,
+      question: q.question,
+      marks: q.marks,
+      unit: q.unit,
+      hasAnswer: Boolean(answersMap[getAnswerKey(q.id, explanationLanguage)]),
+    }));
+
     return (
       <>
         <ExamAnswerPanel
@@ -859,6 +957,32 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
           onRecordSelection={onRecordSelection}
           onSaveConcept={onSaveConcept}
           onToggleConceptStatus={onToggleConceptStatus}
+          externalLineLens={externalLineLens}
+          selectedSentenceExternal={selectedSentenceExternal}
+          onSelectSentenceExternal={onSelectSentenceExternal}
+          questionList={railList}
+          onSelectQuestionById={(id) => {
+            const match = allQuestions.find((q) => q.id === id);
+            if (match) void fetchAnswer(match, explanationLanguage);
+          }}
+          hasPrevQuestion={Boolean(prevQ)}
+          hasNextQuestion={Boolean(nextQ)}
+          onPrevQuestion={
+            prevQ ? () => void fetchAnswer(prevQ, explanationLanguage) : undefined
+          }
+          onNextQuestion={
+            nextQ ? () => void fetchAnswer(nextQ, explanationLanguage) : undefined
+          }
+          onOpenInLearning={
+            openPlan.sourceSessionId && onOpenInLearning
+              ? () =>
+                  onOpenInLearning(
+                    openPlan.sourceSessionId!,
+                    activeQuestion.unit,
+                    activeQuestion.question
+                  )
+              : undefined
+          }
         />
         {practiceTarget && (
           <WriteItYourselfModal
@@ -896,12 +1020,12 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
               <button
                 type="button"
                 onClick={handleOpenMyPlans}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0369a1] hover:underline cursor-pointer"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 {t.myPlans.backToPlans}
               </button>
-              <span className="text-xs text-slate-300 dark:text-slate-700" aria-hidden="true">
+              <span className="text-xs text-slate-300" aria-hidden="true">
                 |
               </span>
               <button
@@ -911,16 +1035,16 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
                   setEditingPlanId(openPlan.id);
                   setMode('setup');
                 }}
-                className="text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:underline cursor-pointer"
+                className="text-xs font-medium text-slate-600 hover:text-slate-900 hover:underline cursor-pointer"
               >
                 {t.examSprint.editSetup}
               </button>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-slate-50">
+            <h1 className="text-2xl sm:text-3xl font-semibold text-[#0F172A]">
               {activeSubTab === 'plan' ? t.examSprint.planHeading : t.examSprint.importantQuestions}
             </h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-2">
-              <span className="font-medium text-slate-800 dark:text-slate-200">
+            <p className="mt-1 text-sm text-slate-600 flex flex-wrap items-center gap-2">
+              <span className="font-medium text-slate-800">
                 {openPlan.subjectName || result.subjectName}
               </span>
               <span aria-hidden="true">·</span>
@@ -938,34 +1062,47 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
             </p>
           </div>
 
-          {/* Two-tab switcher: Important Questions / Plan */}
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 self-start sm:self-auto shrink-0">
+          {/* Three-tab switcher: Important Questions / Plan / Paper Pattern */}
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 border border-[#E2E8F0] self-start sm:self-auto shrink-0">
             <button
               type="button"
               onClick={() => setActiveSubTab('questions')}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                activeSubTab === 'questions'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-50 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
+              className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${ activeSubTab === 'questions' ? 'bg-white text-[#0F172A] shadow-sm' : 'text-slate-600 hover:text-slate-900' }`}
             >
               {t.examSprint.tabQuestions}
             </button>
             <button
               type="button"
               onClick={() => setActiveSubTab('plan')}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                activeSubTab === 'plan'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-50 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
+              className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${ activeSubTab === 'plan' ? 'bg-white text-[#0F172A] shadow-sm' : 'text-slate-600 hover:text-slate-900' }`}
             >
               {t.examSprint.tabPlan}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('pattern')}
+              className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${ activeSubTab === 'pattern' ? 'bg-white text-[#0F172A] shadow-sm' : 'text-slate-600 hover:text-slate-900' }`}
+            >
+              Paper Pattern
             </button>
           </div>
         </header>
 
-        {activeSubTab === 'plan' && activeDailyPlan ? (
+        {activeSubTab === 'pattern' ? (
+          <PaperPatternEditor
+            mode={openPlan.paperPattern?.mode ?? setupDraft.paperPatternMode ?? 'manual'}
+            preset={openPlan.paperPattern?.preset ?? setupDraft.paperPatternPreset ?? 'custom'}
+            sections={openPlan.paperPattern?.sections ?? setupDraft.paperPatternSections ?? []}
+            totalPaperMarks={openPlan.sources.totalMarks || result.paperTotalMarks || 100}
+            pastPapers={openPlan.sources.pastPapers}
+            language={explanationLanguage}
+            onChangeMode={(nextMode) => updateSetup({ paperPatternMode: nextMode })}
+            onChangePreset={(nextPreset) => updateSetup({ paperPatternPreset: nextPreset })}
+            onChangeSections={(nextSections) =>
+              updateSetup({ paperPatternSections: nextSections })
+            }
+          />
+        ) : activeSubTab === 'plan' && activeDailyPlan ? (
           <ExamSprintPlanTab
             t={t}
             uiLanguage={uiLanguage}
@@ -992,11 +1129,11 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
         ) : (
           <>
             {/* Predicted pattern note & ranking basis */}
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+            <div className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-3.5 space-y-1.5 text-xs text-slate-600">
               <p className="flex items-start gap-2">
-                <Info className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400 mt-0.5" />
+                <Info className="h-4 w-4 shrink-0 text-[#0369a1] mt-0.5" />
                 <span>
-                  <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                  <strong className="font-semibold text-[#0F172A]">
                     {t.examSprint.disclaimer}
                   </strong>{' '}
                   {result.rankingNote}
@@ -1006,25 +1143,20 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
 
             {/* Paper Pattern Coverage Bar & Per-Section Needed Count */}
             {patternCoverage.hasPattern && patternCoverage.sections.length > 0 && (
-              <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+              <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  <p className="text-xs font-semibold text-[#0F172A]">
                     Marks secured if you prepare these: {patternCoverage.totalMarksSecured} /{' '}
                     {patternCoverage.totalPatternMarks}
                   </p>
-                  <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-mono tabular-nums text-slate-500">
                     {patternCoverage.totalMatched} / {patternCoverage.totalPrepareTarget} questions ready
                   </span>
                 </div>
 
-                <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      patternCoverage.totalPatternMarks > 0 &&
-                      patternCoverage.totalMarksSecured >= patternCoverage.totalPatternMarks
-                        ? 'bg-emerald-500'
-                        : 'bg-blue-600'
-                    }`}
+                    className={`h-full rounded-full transition-all duration-300 ${ patternCoverage.totalPatternMarks > 0 && patternCoverage.totalMarksSecured >= patternCoverage.totalPatternMarks ? 'bg-emerald-500' : 'bg-[#40E0D0]' }`}
                     style={{
                       width: `${
                         patternCoverage.totalPatternMarks > 0
@@ -1046,17 +1178,13 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
                   {patternCoverage.sections.map((sec) => (
                     <div
                       key={sec.section.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 px-3 py-2 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-[#F7FAFC] px-3 py-2 text-xs"
                     >
-                      <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                      <span className="font-medium text-slate-800 truncate">
                         {sec.section.name || 'Section'} ({sec.section.marksPerQuestion}m)
                       </span>
                       <span
-                        className={`font-mono tabular-nums shrink-0 ${
-                          sec.stillNeeded === 0
-                            ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                            : 'text-amber-700 dark:text-amber-400 font-semibold'
-                        }`}
+                        className={`font-mono tabular-nums shrink-0 ${ sec.stillNeeded === 0 ? 'text-emerald-700 font-semibold' : 'text-amber-700 font-semibold' }`}
                       >
                         {sec.stillNeeded === 0
                           ? `${sec.matchedQuestions.length}/${sec.prepareTarget} ready`
@@ -1070,7 +1198,7 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
 
             {/* Filters + Practice this unit */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+              <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-200/70 border border-[#E2E8F0]">
                 {(
                   [
                     { id: 'all', label: `All (${counts.all})` },
@@ -1083,11 +1211,7 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
                     key={btn.id}
                     type="button"
                     onClick={() => setTagFilter(btn.id)}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer tabular-nums ${
-                      tagFilter === btn.id
-                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-50 shadow-sm'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                    }`}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer tabular-nums ${ tagFilter === btn.id ? 'bg-white text-[#0F172A] shadow-sm' : 'text-slate-600 hover:text-slate-900' }`}
                   >
                     {btn.label}
                   </button>
@@ -1099,7 +1223,7 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
                   aria-label="Filter by unit"
                   value={unitFilter}
                   onChange={(e) => setUnitFilter(e.target.value)}
-                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 cursor-pointer"
+                  className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-slate-800 cursor-pointer"
                 >
                   <option value="all">{t.examSprint.allUnits}</option>
                   {result.units.map((unit) => (
@@ -1114,7 +1238,7 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
                     type="button"
                     disabled={Boolean(practicingUnit)}
                     onClick={() => triggerUnitQuiz(unitFilter)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg bg-[#00BFFF] text-[#0F172A] hover:bg-[#00a6e0] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     {practicingUnit === unitFilter ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1127,9 +1251,23 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
               </div>
             </div>
 
+            {onPracticeMultipleUnits && result.units.length > 0 && (
+              <ExamTopicQuizPicker
+                units={result.units}
+                disabled={Boolean(practicingUnit)}
+                onStart={(opts) =>
+                  onPracticeMultipleUnits({
+                    ...opts,
+                    allClusters: result.clusters,
+                    notes: openPlan.sources.notes,
+                  })
+                }
+              />
+            )}
+
             {/* Questions List */}
             {filteredClusters.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-slate-500">
                 No questions match the selected filters.
               </div>
             ) : (
@@ -1140,22 +1278,22 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
                   return (
                     <article
                       key={item.id}
-                      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 transition-colors"
+                      className="rounded-xl border border-[#E2E8F0] bg-white p-5 transition-colors"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                         <div className="space-y-2 min-w-0 flex-1">
-                          <p className="text-xs flex flex-wrap items-center gap-2 text-slate-500 dark:text-slate-400">
+                          <p className="text-xs flex flex-wrap items-center gap-2 text-slate-500">
                             <span className={meta.className}>{meta.label}</span>
                             <span aria-hidden="true">·</span>
                             <span>{item.unit}</span>
                             <span aria-hidden="true">·</span>
-                            <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                            <span className="font-mono tabular-nums text-slate-700">
                               {item.marks} marks
                             </span>
                             {result.hasSyllabus && item.inSyllabus && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                                <span className="inline-flex items-center gap-1 text-emerald-700">
                                   <CheckCircle2 className="h-3 w-3" />
                                   In syllabus
                                 </span>
@@ -1163,11 +1301,11 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
                             )}
                           </p>
 
-                          <h2 className="text-[15px] sm:text-base font-medium text-slate-900 dark:text-slate-100 leading-snug">
+                          <h2 className="text-[15px] sm:text-base font-medium text-[#0F172A] leading-snug">
                             {item.question}
                           </h2>
 
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                          <p className="text-xs text-slate-500">
                             {item.evidenceLine}
                             {confidenceMap[item.id] && (
                               <>
@@ -1175,10 +1313,10 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
                                 <span
                                   className={
                                     confidenceMap[item.id] === 'know'
-                                      ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                                      ? 'text-emerald-700 font-medium'
                                       : confidenceMap[item.id] === 'shaky'
-                                      ? 'text-amber-700 dark:text-amber-400 font-medium'
-                                      : 'text-red-700 dark:text-red-400 font-medium'
+                                      ? 'text-amber-700 font-medium'
+                                      : 'text-red-700 font-medium'
                                   }
                                 >
                                   {confidenceMap[item.id] === 'know'
@@ -1196,7 +1334,7 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
                             );
                             if (!trail) return null;
                             return (
-                              <p className="text-[11px] font-mono tabular-nums text-blue-700 dark:text-blue-400">
+                              <p className="text-[11px] font-mono tabular-nums text-[#0369a1]">
                                 Practice: {trail}
                               </p>
                             );
@@ -1205,10 +1343,10 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
 
                         <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2.5 shrink-0">
                           <div className="text-right">
-                            <span className="block text-[11px] text-slate-400 dark:text-slate-500">
+                            <span className="block text-[11px] text-slate-400">
                               Priority
                             </span>
-                            <span className="font-mono tabular-nums text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            <span className="font-mono tabular-nums text-sm font-semibold text-[#0F172A]">
                               {item.priorityScore}
                             </span>
                           </div>
@@ -1217,7 +1355,7 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
                             <button
                               type="button"
                               onClick={() => fetchAnswer(item, explanationLanguage)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/70 transition-colors cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#87CEFA] bg-[#87CEFA]/20 text-[#0369a1] hover:bg-[#87CEFA]/25 transition-colors cursor-pointer whitespace-nowrap"
                             >
                               <PenLine className="h-3.5 w-3.5" />
                               {answersMap[getAnswerKey(item.id, explanationLanguage)]
@@ -1228,17 +1366,34 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
                             <button
                               type="button"
                               onClick={() => openPracticeForQuestion(item)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                               Write it yourself
                             </button>
 
+                            {openPlan.sourceSessionId && onOpenInLearning ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenInLearning(
+                                    openPlan.sourceSessionId!,
+                                    item.unit,
+                                    item.question
+                                  )
+                                }
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#87CEFA] bg-white text-[#0369a1] hover:bg-[#87CEFA]/15 transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <BookOpen className="h-3.5 w-3.5" />
+                                Open in Learning
+                              </button>
+                            ) : null}
+
                             {item.members.length > 1 && (
                               <button
                                 type="button"
                                 onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                                className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
+                                className="inline-flex items-center gap-1 text-xs font-medium text-[#0369a1] hover:underline cursor-pointer whitespace-nowrap"
                               >
                                 {item.members.length} variants
                                 {isExpanded ? (
@@ -1253,11 +1408,11 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
                       </div>
 
                       {isExpanded && item.members.length > 1 && (
-                        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                        <div className="mt-4 pt-3 border-t border-slate-100 space-y-2">
                           {item.members.map((m, idx) => (
                             <p
                               key={idx}
-                              className="text-xs leading-relaxed text-slate-600 dark:text-slate-400"
+                              className="text-xs leading-relaxed text-slate-600"
                             >
                               <span className="font-mono text-slate-400 mr-2">
                                 {m.year || (m.source === 'question_bank' ? 'QB' : 'Notes')} · {m.marks}m
@@ -1299,15 +1454,15 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
           <button
             type="button"
             onClick={handleOpenMyPlans}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline mb-2 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0369a1] hover:underline mb-2 cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             {t.myPlans.backToPlans}
           </button>
-          <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-slate-50">
+          <h1 className="text-2xl sm:text-3xl font-semibold text-[#0F172A]">
             {editingPlanId ? t.examSprint.title : t.myPlans.newPlanBtn}
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1 text-sm text-slate-600">
             {t.examSprint.setupSubtitle}
           </p>
         </div>
@@ -1316,7 +1471,7 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
           <button
             type="button"
             onClick={handleLoadSampleExam}
-            className="px-3.5 py-2 text-xs font-medium rounded-lg border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/70 transition-colors cursor-pointer whitespace-nowrap"
+            className="px-3.5 py-2 text-xs font-medium rounded-lg border border-[#87CEFA] bg-[#87CEFA]/20 text-[#0369a1] hover:bg-[#87CEFA]/25 transition-colors cursor-pointer whitespace-nowrap"
           >
             {t.examSprint.loadSampleExam}
           </button>
@@ -1324,7 +1479,7 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
             <button
               type="button"
               onClick={() => setMode('results')}
-              className="px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
+              className="px-3.5 py-2 text-xs font-medium rounded-lg border border-[#E2E8F0] text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap"
             >
               View Saved Questions
             </button>
@@ -1333,7 +1488,7 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
             aria-label={t.common.explanationLang}
             value={explanationLanguage}
             onChange={(e) => onChangeLanguage(e.target.value as LanguageCode)}
-            className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 cursor-pointer"
+            className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-slate-800 cursor-pointer"
           >
             {LANGUAGE_OPTIONS.map((opt) => (
               <option key={opt.code} value={opt.code}>
@@ -1346,7 +1501,7 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
 
       {loading && (
         <div className="space-y-3">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          <p className="text-xs font-medium text-slate-500">
             {t.examSprint.analyzing}
           </p>
           <QuestionListSkeleton />
@@ -1355,14 +1510,14 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
 
       <form
         onSubmit={handleGenerate}
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-6"
+        className="rounded-2xl border border-[#E2E8F0] bg-white p-6 sm:p-8 space-y-6"
       >
         {/* Paper Details */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label
               htmlFor="exam-subject"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5"
+              className="block text-xs font-medium text-slate-600 mb-1.5"
             >
               {t.examSprint.subjectLabel}
             </label>
@@ -1373,14 +1528,14 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
               value={setupDraft.subjectName}
               onChange={(e) => updateSetup({ subjectName: e.target.value })}
               placeholder="e.g., Operating Systems"
-              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              className="w-full rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#87CEFA]/50"
             />
           </div>
 
           <div>
             <label
               htmlFor="exam-date"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5"
+              className="block text-xs font-medium text-slate-600 mb-1.5"
             >
               {t.examSprint.examDateLabel}
             </label>
@@ -1389,14 +1544,14 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
               type="date"
               value={setupDraft.examDate}
               onChange={(e) => updateSetup({ examDate: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              className="w-full rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] px-3.5 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#87CEFA]/50"
             />
           </div>
 
           <div>
             <label
               htmlFor="exam-total-marks"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5"
+              className="block text-xs font-medium text-slate-600 mb-1.5"
             >
               {t.examSprint.totalMarksLabel}
             </label>
@@ -1409,13 +1564,13 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
               onChange={(e) =>
                 updateSetup({ totalMarks: Math.max(1, Number(e.target.value) || 100) })
               }
-              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm font-mono tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              className="w-full rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] px-3.5 py-2.5 text-sm font-mono tabular-nums text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#87CEFA]/50"
             />
           </div>
         </div>
 
         {/* Source Inputs */}
-        <div className="space-y-5 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div className="space-y-5 pt-2 border-t border-slate-100">
           <SourceField
             id="exam-notes"
             label={t.examSprint.notesLabel}
@@ -1458,11 +1613,11 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
           />
 
           {/* Previous Year Papers (multiple, labelled by year) */}
-          <div className="space-y-3 pt-5 border-t border-slate-100 dark:border-slate-800">
+          <div className="space-y-3 pt-5 border-t border-slate-100">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <p className="text-sm font-medium text-[#0F172A] flex items-center gap-2">
                 <span>{t.examSprint.pastPapersLabel}</span>
-                <span className="text-xs font-normal text-slate-400 dark:text-slate-500">
+                <span className="text-xs font-normal text-slate-400">
                   Optional
                 </span>
               </p>
@@ -1470,7 +1625,7 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
                 type="button"
                 onClick={addPastPaper}
                 disabled={setupDraft.pastPapers.length >= 12}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E2E8F0] text-slate-700 hover:bg-slate-100 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Plus className="h-3.5 w-3.5" />
                 {t.examSprint.addPaperBtn}
@@ -1478,7 +1633,7 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
             </div>
 
             {setupDraft.pastPapers.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500">
                 Add one or more past papers labelled by year for stronger repetition ranking. If left empty, questions are ranked by syllabus coverage and marks.
               </p>
             ) : (
@@ -1512,7 +1667,7 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
         />
 
         {error && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 p-3.5 text-sm text-red-700 dark:text-red-300">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3.5 text-sm text-red-700">
             <div className="flex items-start gap-2">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{error}</span>
@@ -1527,7 +1682,7 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
               <button
                 type="button"
                 onClick={handleLoadSampleExam}
-                className="text-xs font-medium text-blue-700 dark:text-blue-300 underline cursor-pointer whitespace-nowrap"
+                className="text-xs font-medium text-[#0369a1] underline cursor-pointer whitespace-nowrap"
               >
                 {t.examSprint.loadSampleExam}
               </button>
@@ -1535,14 +1690,14 @@ export const ExamSprintView: React.FC<ExamSprintViewProps> = ({
           </div>
         )}
 
-        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="text-xs text-slate-500">
             {t.examSprint.disclaimer}
           </p>
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-medium rounded-lg bg-[#00BFFF] text-[#0F172A] hover:bg-[#00a6e0] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {loading ? t.examSprint.analyzing : t.examSprint.generateBtn}

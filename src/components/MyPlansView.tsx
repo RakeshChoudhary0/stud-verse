@@ -159,10 +159,10 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
       {/* Header */}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-slate-50">
+          <h1 className="text-2xl sm:text-3xl font-semibold text-[#0F172A]">
             {t.myPlans.title}
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1 text-sm text-slate-600">
             {t.myPlans.subtitle}
           </p>
         </div>
@@ -171,14 +171,14 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
           <button
             type="button"
             onClick={onLoadSampleExam}
-            className="px-3.5 py-2 text-xs font-medium rounded-lg border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/70 transition-colors cursor-pointer whitespace-nowrap"
+            className="px-3.5 py-2 text-xs font-medium rounded-lg border border-[#87CEFA] bg-[#87CEFA]/20 text-[#0369a1] hover:bg-[#87CEFA]/25 transition-colors cursor-pointer whitespace-nowrap"
           >
             {t.examSprint.loadSampleExam}
           </button>
           <button
             type="button"
             onClick={onCreateNew}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-[#00BFFF] text-[#0F172A] hover:bg-[#00a6e0] transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" />
             {t.myPlans.newPlanBtn}
@@ -187,7 +187,7 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
       </header>
 
       {/* Tabs: Active / Previous / Archived */}
-      <div className="flex items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
+      <div className="flex items-center justify-between gap-4 border-b border-[#E2E8F0] overflow-x-auto">
         <div className="flex items-center gap-6" role="tablist" aria-label="Exam plan categories">
           {tabs.map((tab) => {
             const selected = activeTab === tab.id;
@@ -198,18 +198,14 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative pb-3 text-sm font-medium whitespace-nowrap transition-colors cursor-pointer flex items-center gap-2 ${
-                  selected
-                    ? 'text-blue-600 dark:text-blue-400'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
+                className={`relative pb-3 text-sm font-medium whitespace-nowrap transition-colors cursor-pointer flex items-center gap-2 ${ selected ? 'text-[#0369a1]' : 'text-slate-500 hover:text-slate-900' }`}
               >
                 <span>{tab.label}</span>
-                <span className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500">
+                <span className="text-xs font-mono tabular-nums text-slate-400">
                   {tab.count}
                 </span>
                 {selected && (
-                  <span className="absolute inset-x-0 bottom-0 h-0.5 bg-blue-600 dark:bg-blue-400 rounded-full" />
+                  <span className="absolute inset-x-0 bottom-0 h-0.5 bg-[#00BFFF] rounded-full" />
                 )}
               </button>
             );
@@ -219,15 +215,15 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
 
       {/* Empty State — No plans exist at all */}
       {plans.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/60 px-6 py-14 text-center space-y-4">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+        <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-white px-6 py-14 text-center space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#87CEFA]/20 text-[#0369a1]">
             <BookOpen className="h-6 w-6" />
           </div>
           <div className="space-y-1.5 max-w-md mx-auto">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">
+            <h2 className="text-lg font-semibold text-[#0F172A]">
               {t.myPlans.emptyTitle}
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-sm text-slate-600 leading-relaxed">
               {t.myPlans.emptyDesc}
             </p>
           </div>
@@ -235,7 +231,7 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
             <button
               type="button"
               onClick={onCreateNew}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-medium rounded-lg bg-[#00BFFF] text-[#0F172A] hover:bg-[#00a6e0] transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               {t.myPlans.newPlanBtn}
@@ -243,7 +239,7 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
             <button
               type="button"
               onClick={onLoadSampleExam}
-              className="px-5 py-2.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="px-5 py-2.5 text-sm font-medium rounded-lg border border-[#E2E8F0] text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               {t.examSprint.loadSampleExam}
             </button>
@@ -251,7 +247,7 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
         </div>
       ) : visiblePlans.length === 0 ? (
         /* Empty tab state */
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+        <div className="rounded-xl border border-[#E2E8F0] bg-white px-6 py-10 text-center text-sm text-slate-500">
           {activeTab === 'active'
             ? t.myPlans.emptyActive
             : activeTab === 'previous'
@@ -272,12 +268,12 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
                 ? 'bg-emerald-500'
                 : readiness.percent >= 35
                 ? 'bg-amber-500'
-                : 'bg-blue-600 dark:bg-blue-500';
+                : 'bg-[#40E0D0]';
 
             return (
               <article
                 key={plan.id}
-                className="group relative flex flex-col justify-between rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 transition-colors hover:border-blue-300 dark:hover:border-blue-800/80"
+                className="group relative flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-5 transition-colors hover:border-[#87CEFA]"
               >
                 {/* Top row: Subject + Kebab Menu */}
                 <div className="flex items-start justify-between gap-2">
@@ -286,23 +282,17 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
                     onClick={() => onOpenPlan(plan)}
                     className="text-left min-w-0 flex-1 cursor-pointer"
                   >
-                    <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate">
+                    <h2 className="text-base font-semibold text-[#0F172A] group-hover:text-[#0369a1] transition-colors truncate">
                       {plan.subjectName.trim() || t.myPlans.untitled}
                     </h2>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
                       <span className="inline-flex items-center gap-1">
                         <Calendar className="h-3 w-3 shrink-0" />
                         {plan.examDate ? formatDate(plan.examDate, uiLanguage) : 'No date'}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span
-                        className={`font-medium tabular-nums ${
-                          daysInfo.isOver
-                            ? 'text-slate-600 dark:text-slate-300'
-                            : daysInfo.days !== null && daysInfo.days <= 3
-                            ? 'text-red-600 dark:text-red-400'
-                            : 'text-blue-700 dark:text-blue-400'
-                        }`}
+                        className={`font-medium tabular-nums ${ daysInfo.isOver ? 'text-slate-600' : daysInfo.days !== null && daysInfo.days <= 3 ? 'text-red-600' : 'text-[#0369a1]' }`}
                       >
                         {daysInfo.label}
                       </span>
@@ -323,7 +313,7 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
                       aria-label={`Actions for ${plan.subjectName || t.myPlans.untitled}`}
                       aria-haspopup="menu"
                       aria-expanded={isMenuOpen}
-                      className="rounded-lg p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                      className="rounded-lg p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                     >
                       <MoreVertical className="h-4 w-4" />
                     </button>
@@ -331,7 +321,7 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
                     {isMenuOpen && (
                       <div
                         role="menu"
-                        className="absolute right-0 top-9 z-30 w-44 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-1.5 shadow-lg"
+                        className="absolute right-0 top-9 z-30 w-44 rounded-xl border border-[#E2E8F0] bg-white py-1.5 shadow-lg"
                       >
                         <button
                           type="button"
@@ -340,7 +330,7 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
                             setOpenMenuId(null);
                             onOpenPlan(plan);
                           }}
-                          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                         >
                           <FolderOpen className="h-3.5 w-3.5" />
                           {t.myPlans.actionOpen}
@@ -352,7 +342,7 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
                             setOpenMenuId(null);
                             onDuplicatePlan(plan);
                           }}
-                          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                         >
                           <Copy className="h-3.5 w-3.5" />
                           {t.myPlans.actionDuplicate}
@@ -361,7 +351,7 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
                           type="button"
                           role="menuitem"
                           onClick={() => startRename(plan)}
-                          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                           {t.myPlans.actionRename}
@@ -374,7 +364,7 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
                               setOpenMenuId(null);
                               onRestorePlan(plan.id);
                             }}
-                            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                           >
                             <RotateCcw className="h-3.5 w-3.5" />
                             {t.myPlans.actionRestore}
@@ -387,13 +377,13 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
                               setOpenMenuId(null);
                               onArchivePlan(plan.id);
                             }}
-                            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                           >
                             <Archive className="h-3.5 w-3.5" />
                             {t.myPlans.actionArchive}
                           </button>
                         )}
-                        <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                        <div className="my-1 border-t border-slate-100" />
                         <button
                           type="button"
                           role="menuitem"
@@ -401,7 +391,7 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
                             setOpenMenuId(null);
                             setDeletingPlan(plan);
                           }}
-                          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           {t.myPlans.actionDelete}
@@ -418,14 +408,14 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
                   className="mt-5 w-full text-left space-y-2 cursor-pointer"
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-500 dark:text-slate-400">
+                    <span className="text-slate-500">
                       {t.myPlans.readinessLabel}
                     </span>
-                    <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                    <span className="font-mono tabular-nums font-semibold text-[#0F172A]">
                       {readiness.percent}%
                     </span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${barColor}`}
                       style={{ width: `${readiness.percent}%` }}
@@ -434,7 +424,7 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
                 </button>
 
                 {/* Footer metadata */}
-                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px] text-slate-400 dark:text-slate-500">
+                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-400">
                   <span className="inline-flex items-center gap-1 truncate">
                     <Clock className="h-3 w-3 shrink-0" />
                     {t.myPlans.updatedLabel} {formatRelativeOrDate(plan.updatedAt, uiLanguage)}
@@ -456,7 +446,7 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
       {/* Rename Modal */}
       {renamingPlan && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#F7FAFC] backdrop-blur-[2px] p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="rename-plan-title"
@@ -465,12 +455,12 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
           <form
             onSubmit={submitRename}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl space-y-4"
+            className="w-full max-w-md rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-xl space-y-4"
           >
             <div className="flex items-start justify-between gap-4">
               <h3
                 id="rename-plan-title"
-                className="text-lg font-semibold text-slate-900 dark:text-slate-100"
+                className="text-lg font-semibold text-[#0F172A]"
               >
                 {t.myPlans.renameTitle}
               </h3>
@@ -478,7 +468,7 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
                 type="button"
                 onClick={() => setRenamingPlan(null)}
                 aria-label={t.common.cancel}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -486,7 +476,7 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
             <div>
               <label
                 htmlFor="rename-plan-input"
-                className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5"
+                className="block text-xs font-medium text-slate-600 mb-1.5"
               >
                 {t.examSprint.subjectLabel}
               </label>
@@ -497,20 +487,20 @@ export const MyPlansView: React.FC<MyPlansViewProps> = ({
                 required
                 value={renameDraft}
                 onChange={(e) => setRenameDraft(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] px-3.5 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#87CEFA]/50"
               />
             </div>
             <div className="flex items-center justify-end gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => setRenamingPlan(null)}
-                className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="px-4 py-2 text-sm font-medium rounded-lg border border-[#E2E8F0] text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 {t.common.cancel}
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
+                className="px-4 py-2 text-sm font-medium rounded-lg bg-[#00BFFF] text-[#0F172A] hover:bg-[#00a6e0] cursor-pointer"
               >
                 {t.common.save}
               </button>

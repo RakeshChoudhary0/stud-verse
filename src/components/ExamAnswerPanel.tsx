@@ -1,15 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   AlertTriangle,
   AlertCircle,
   Bookmark,
   BookmarkCheck,
+  BookOpen,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Edit3,
-  Loader2,
   RefreshCw,
   Search,
   Quote,
@@ -104,16 +107,16 @@ const ClickableText: React.FC<ClickableTextProps> = ({
         const isUnderstood = Boolean(saved?.isUnderstood);
 
         let cls =
-          'rounded px-0.5 py-0.5 transition-colors cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-950/50 hover:text-slate-950 dark:hover:text-white';
+          'rounded px-0.5 py-0.5 transition-colors cursor-pointer hover:bg-[#87CEFA]/25 hover:text-[#0F172A]';
         if (isSelected) {
           cls =
-            'rounded px-0.5 py-0.5 bg-blue-100 dark:bg-blue-900/60 text-blue-950 dark:text-blue-50 ring-1 ring-blue-500/40 cursor-pointer';
+            'sentence-sweep rounded px-0.5 py-0.5 text-[#0F172A] cursor-pointer';
         } else if (isDifficult) {
           cls =
-            'rounded px-0.5 py-0.5 bg-amber-50 dark:bg-amber-950/40 underline decoration-amber-500/60 decoration-dashed underline-offset-4 cursor-pointer';
+            'rounded px-0.5 py-0.5 bg-[#87CEFA]/18 underline decoration-[#00BFFF] decoration-2 underline-offset-4 cursor-pointer';
         } else if (isUnderstood) {
           cls =
-            'rounded px-0.5 py-0.5 underline decoration-emerald-500/40 underline-offset-4 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer';
+            'rounded px-0.5 py-0.5 underline decoration-[#40E0D0]/60 underline-offset-4 hover:bg-[#87CEFA]/25 cursor-pointer';
         }
 
         return (
@@ -131,6 +134,13 @@ const ClickableText: React.FC<ClickableTextProps> = ({
               className={cls}
             >
               {sentence}
+              {isDifficult ? (
+                <span
+                  aria-label="Saved as difficult"
+                  title="Saved as difficult"
+                  className="bookmark-ribbon ml-1.5 inline-block align-middle"
+                />
+              ) : null}
             </span>{' '}
           </React.Fragment>
         );
@@ -138,6 +148,14 @@ const ClickableText: React.FC<ClickableTextProps> = ({
     </>
   );
 };
+
+export interface AnswerRailQuestion {
+  id: string;
+  question: string;
+  marks: number;
+  unit?: string;
+  hasAnswer?: boolean;
+}
 
 interface ExamAnswerPanelProps {
   t: TranslationDict;
@@ -165,6 +183,16 @@ interface ExamAnswerPanelProps {
     id: string,
     updates: { isUnderstood?: boolean; isDifficult?: boolean }
   ) => void;
+  externalLineLens?: boolean;
+  selectedSentenceExternal?: string | null;
+  onSelectSentenceExternal?: (sentence: string, contextText: string, topic: string) => void;
+  questionList?: AnswerRailQuestion[];
+  onSelectQuestionById?: (id: string) => void;
+  onPrevQuestion?: () => void;
+  onNextQuestion?: () => void;
+  hasPrevQuestion?: boolean;
+  hasNextQuestion?: boolean;
+  onOpenInLearning?: () => void;
 }
 
 export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
@@ -187,14 +215,28 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
   onRecordSelection,
   onSaveConcept,
   onToggleConceptStatus,
+  externalLineLens = false,
+  selectedSentenceExternal,
+  onSelectSentenceExternal,
+  questionList,
+  onSelectQuestionById,
+  onPrevQuestion,
+  onNextQuestion,
+  hasPrevQuestion = false,
+  hasNextQuestion = false,
+  onOpenInLearning,
 }) => {
   const [copied, setCopied] = useState(false);
 
-  // LineLens side panel state
-  const [selectedSentence, setSelectedSentence] = useState<string | null>(null);
+  // LineLens side panel state (used only when externalLineLens is false)
+  const [localSelectedSentence, setLocalSelectedSentence] = useState<string | null>(null);
   const [explanation, setExplanation] = useState<LineLensExplanation | null>(null);
   const [lensLoading, setLensLoading] = useState(false);
   const [lensError, setLensError] = useState<string | null>(null);
+
+  const selectedSentence = externalLineLens
+    ? selectedSentenceExternal ?? null
+    : localSelectedSentence;
 
   const handleCopy = async () => {
     if (!answer || answer.coverage === 'not_in_notes') return;
@@ -212,7 +254,22 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
     lang: LanguageCode,
     countSelection: boolean
   ) => {
-    setSelectedSentence(sentence);
+    const contextText = [
+      answer ? formatAnswerAsPlainText(answer) : '',
+      notes.slice(0, 8000),
+    ]
+      .filter(Boolean)
+      .join('\n\n---\n\n');
+
+    if (externalLineLens && onSelectSentenceExternal) {
+      if (countSelection) {
+        onRecordSelection(sentence);
+      }
+      onSelectSentenceExternal(sentence, contextText, question.unit || '');
+      return;
+    }
+
+    setLocalSelectedSentence(sentence);
     setLensError(null);
     if (countSelection) {
       onRecordSelection(sentence);
@@ -231,12 +288,6 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
     setLensLoading(true);
     setExplanation(null);
     try {
-      const contextText = [
-        answer ? formatAnswerAsPlainText(answer) : '',
-        notes.slice(0, 8000),
-      ]
-        .filter(Boolean)
-        .join('\n\n---\n\n');
       const res = await api.explainSentence(sentence, contextText, lang);
       setExplanation(res);
     } catch (err) {
@@ -273,19 +324,19 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
       value: 'know',
       label: t.examSprint.confKnow,
       activeClass:
-        'border-emerald-500/50 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300',
+        'border-emerald-500/50 bg-emerald-50 text-emerald-700',
     },
     {
       value: 'shaky',
       label: t.examSprint.confShaky,
       activeClass:
-        'border-amber-500/50 bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300',
+        'border-amber-500/50 bg-amber-50 text-amber-700',
     },
     {
       value: 'dont_know',
       label: t.examSprint.confDontKnow,
       activeClass:
-        'border-red-500/50 bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300',
+        'border-red-500/50 bg-red-50 text-red-700',
     },
   ];
 
@@ -300,19 +351,57 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
     <div className="space-y-5">
       {/* Header */}
       <header className="space-y-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          {t.examSprint.backToQuestions}
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0369a1] hover:underline cursor-pointer"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            {t.examSprint.backToQuestions}
+          </button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenInLearning ? (
+              <button
+                type="button"
+                onClick={onOpenInLearning}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#87CEFA] bg-[#87CEFA]/20 px-2.5 py-1 text-xs font-semibold text-[#0F172A] hover:bg-[#87CEFA]/35 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-[#0369a1]" />
+                Open in Learning
+              </button>
+            ) : null}
+
+            {(onPrevQuestion || onNextQuestion) ? (
+              <div className="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={!hasPrevQuestion}
+                  onClick={onPrevQuestion}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-xs font-medium text-[#0F172A] hover:bg-[#F7FAFC] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  Previous answer
+                </button>
+                <button
+                  type="button"
+                  disabled={!hasNextQuestion}
+                  onClick={onNextQuestion}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-xs font-medium text-[#0F172A] hover:bg-[#F7FAFC] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Next answer
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
 
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1.5 min-w-0">
-            <p className="text-xs flex flex-wrap items-center gap-2 text-slate-500 dark:text-slate-400">
-              <span className="font-mono tabular-nums font-medium text-slate-800 dark:text-slate-200">
+            <p className="text-xs flex flex-wrap items-center gap-2 text-slate-500">
+              <span className="font-mono tabular-nums font-medium text-slate-800">
                 {question.marks} marks
               </span>
               <span aria-hidden="true">·</span>
@@ -320,7 +409,7 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
               <span aria-hidden="true">·</span>
               <span>{formatLabel}</span>
             </p>
-            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 dark:text-slate-50 leading-snug">
+            <h1 className="text-xl sm:text-2xl font-semibold text-[#0F172A] leading-snug">
               {question.question}
             </h1>
           </div>
@@ -337,7 +426,7 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
                   runLineLens(selectedSentence, nextLang, false);
                 }
               }}
-              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 cursor-pointer"
+              className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-slate-800 cursor-pointer"
             >
               {LANGUAGE_OPTIONS.map((opt) => (
                 <option key={opt.code} value={opt.code}>
@@ -350,7 +439,7 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
               <button
                 type="button"
                 onClick={onOpenPractice}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg bg-[#00BFFF] text-[#0F172A] hover:bg-[#00a6e0] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Edit3 className="h-3.5 w-3.5" />
                 Write it yourself
@@ -361,7 +450,7 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
               type="button"
               disabled={loading || !answer || answer.coverage === 'not_in_notes'}
               onClick={handleCopy}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
             >
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? t.common.copied : t.examSprint.copyAnswer}
@@ -371,7 +460,7 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
               type="button"
               disabled={loading}
               onClick={() => onRegenerate(explanationLanguage)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               {t.common.regenerate}
@@ -379,16 +468,16 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
           </div>
         </div>
         {scoreTrail && (
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-            Practice scores: <span className="font-semibold text-slate-800 dark:text-slate-200">{scoreTrail}</span>
+          <p className="text-xs text-slate-500 font-mono tabular-nums">
+            Practice scores: <span className="font-semibold text-slate-800">{scoreTrail}</span>
           </p>
         )}
       </header>
 
       {/* Confidence Tracker Bar */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-400 mr-1">
+          <span className="text-xs font-medium text-slate-600 mr-1">
             {t.examSprint.markAsLabel}
           </span>
           {confidenceOptions.map((opt) => {
@@ -398,11 +487,7 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
                 key={opt.value}
                 type="button"
                 onClick={() => onSetConfidence(opt.value)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
-                  active
-                    ? opt.activeClass
-                    : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${ active ? opt.activeClass : 'border-[#E2E8F0] text-slate-700 hover:bg-slate-100' }`}
               >
                 {opt.label}
               </button>
@@ -410,18 +495,103 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
           })}
         </div>
 
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+        <p className="text-xs text-slate-500">
           {t.examSprint.clickSentenceHint}
         </p>
       </div>
 
-      {/* Main Reading Panel + LineLens Side Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <article className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-6">
+      {/* Main Reading Panel (+ optional left question rail, + internal LineLens side panel when not external) */}
+      <div
+        className={`grid grid-cols-1 gap-5 items-start ${
+          externalLineLens
+            ? questionList && questionList.length > 1
+              ? 'lg:grid-cols-[220px_minmax(0,1fr)]'
+              : ''
+            : 'lg:grid-cols-12 gap-6'
+        }`}
+      >
+        {externalLineLens && questionList && questionList.length > 1 ? (
+          <nav
+            aria-label="Generated answers list"
+            className="rounded-xl border border-[#E2E8F0] bg-white p-2.5 lg:sticky lg:top-4 max-h-[72vh] overflow-y-auto"
+          >
+            <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+              Questions ({questionList.length})
+            </p>
+            <ul className="space-y-1">
+              {questionList.map((item, idx) => {
+                const isActive = item.id === question.id;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectQuestionById?.(item.id)}
+                      className={`flex w-full items-start gap-2 rounded-lg border px-2 py-2 text-left transition-colors cursor-pointer ${
+                        isActive
+                          ? 'border-[#87CEFA] bg-[#87CEFA]/20 text-[#0F172A]'
+                          : 'border-transparent hover:bg-[#F7FAFC] text-slate-700'
+                      }`}
+                    >
+                      <span
+                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full font-mono text-[9.5px] font-semibold ${
+                          isActive
+                            ? 'bg-[#00BFFF] text-[#0F172A]'
+                            : 'bg-slate-100 text-slate-500'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="line-clamp-2 block text-[11.5px] font-medium leading-snug">
+                          {item.question}
+                        </span>
+                        <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-400">
+                          <span className="font-mono tabular-nums">{item.marks}m</span>
+                          {item.hasAnswer ? (
+                            <>
+                              <span>·</span>
+                              <span className="text-[#0f766e]">Ready</span>
+                            </>
+                          ) : null}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        ) : null}
+
+        <article
+          key={question.id}
+          className={`${
+            externalLineLens ? '' : 'lg:col-span-7'
+          } book-page page-turn-enter p-6 sm:p-10 space-y-6 overflow-hidden`}
+        >
+          {/* Thin top reading-progress / page-position bar */}
+          {questionList && questionList.length > 0 ? (
+            (() => {
+              const currentIdx = Math.max(
+                0,
+                questionList.findIndex((item) => item.id === question.id)
+              );
+              const pct = Math.round(((currentIdx + 1) / questionList.length) * 100);
+              return (
+                <div className="absolute inset-x-0 top-0 h-[2px] bg-[#E2E8F0]">
+                  <div
+                    className="h-full bg-[#40E0D0] transition-[width] duration-300 ease-out"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              );
+            })()
+          ) : null}
+
           {loading && <AnswerPanelSkeleton />}
 
           {error && !loading && (
-            <div className="flex items-start gap-2.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 p-4 text-sm text-red-700 dark:text-red-300">
+            <div className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <div className="space-y-2">
                 <p>{error}</p>
@@ -437,24 +607,24 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
           )}
 
           {answer && !loading && answer.coverage === 'not_in_notes' && (
-            <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-6 space-y-3">
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-6 space-y-3">
               <div className="flex items-start gap-3">
-                <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
                 <div className="space-y-1.5">
-                  <h2 className="text-base font-semibold text-amber-900 dark:text-amber-200">
+                  <h2 className="text-base font-semibold text-amber-900">
                     {t.examSprint.notInNotesWarning}
                   </h2>
-                  <p className="text-sm text-amber-800/90 dark:text-amber-300/90">
+                  <p className="text-sm text-amber-800/90">
                     No answer was generated so nothing unsupported is invented.
                   </p>
                 </div>
               </div>
               {answer.missingParts.length > 0 && (
-                <div className="pt-2 border-t border-amber-200/80 dark:border-amber-900/60">
-                  <p className="text-xs font-semibold text-amber-900 dark:text-amber-200 mb-1.5">
+                <div className="pt-2 border-t border-amber-200/80">
+                  <p className="text-xs font-semibold text-amber-900 mb-1.5">
                     {t.examSprint.missingPartsLabel}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-xs text-amber-800 dark:text-amber-300">
+                  <ul className="list-disc list-inside space-y-1 text-xs text-amber-800">
                     {answer.missingParts.map((part, i) => (
                       <li key={i}>{part}</li>
                     ))}
@@ -468,13 +638,13 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
             <div className="space-y-6">
               {/* Partly covered warning */}
               {answer.coverage === 'partly_covered' && (
-                <div className="rounded-lg border border-amber-300/80 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 p-4 space-y-1.5">
-                  <p className="flex items-center gap-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <div className="rounded-lg border border-amber-300/80 bg-amber-50/70 p-4 space-y-1.5">
+                  <p className="flex items-center gap-2 text-xs font-semibold text-amber-900">
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
                     <span>{t.examSprint.partlyCoveredLabel}</span>
                   </p>
                   {answer.missingParts.length > 0 && (
-                    <div className="text-xs text-amber-800 dark:text-amber-300 pl-6">
+                    <div className="text-xs text-amber-800 pl-6">
                       <span className="font-medium">{t.examSprint.missingPartsLabel}: </span>
                       {answer.missingParts.join(' · ')}
                     </div>
@@ -482,10 +652,15 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
                 </div>
               )}
 
-              {/* Intro / 2-line definition */}
+              {/* Intro / 2-line definition (book serif prose + restrained drop cap) */}
               {answer.intro && (
-                <section className="space-y-2.5">
-                  <p className="text-[15px] leading-[1.85] text-slate-800 dark:text-slate-200">
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[12px] uppercase tracking-[0.12em] text-slate-400">
+                      Answer · {answer.marks} marks
+                    </span>
+                  </div>
+                  <p className="book-prose book-dropcap">
                     <ClickableText
                       text={answer.intro}
                       selectedSentence={selectedSentence}
@@ -494,10 +669,10 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
                     />
                   </p>
                   {answer.sourceQuote && (
-                    <p className="flex items-start gap-1.5 text-xs italic text-slate-500 dark:text-slate-400 pl-3 border-l-2 border-slate-200 dark:border-slate-700">
-                      <Quote className="h-3 w-3 shrink-0 mt-0.5 text-slate-400" />
+                    <p className="flex items-start gap-1.5 text-[12px] italic text-slate-500 pl-3 border-l-2 border-[#E2E8F0] max-w-[68ch]">
+                      <Quote className="h-3.5 w-3.5 shrink-0 mt-0.5 text-slate-400" strokeWidth={1.75} />
                       <span>
-                        <span className="not-italic font-medium text-slate-600 dark:text-slate-300">
+                        <span className="not-italic font-medium text-slate-600">
                           {t.examSprint.sourceQuoteLabel}:{' '}
                         </span>
                         “{answer.sourceQuote}”
@@ -507,20 +682,26 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
                 </section>
               )}
 
-              {/* Headed Sections */}
+              {/* Headed Sections (mono chapter label + serif title + thin rule) */}
               {answer.sections.map((section, idx) => (
                 <section
                   key={idx}
-                  className="space-y-2.5 pt-4 border-t border-slate-100 dark:border-slate-800"
+                  className="space-y-3 pt-5"
                 >
                   {section.heading && (
-                    <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                      {section.heading}
-                    </h2>
+                    <div className="space-y-1.5">
+                      <span className="block font-mono text-[12px] uppercase tracking-[0.12em] text-slate-400">
+                        Section {idx + 1}
+                      </span>
+                      <h2 className="font-serif-reading text-[22px] font-semibold leading-snug text-[#0F172A]">
+                        {section.heading}
+                      </h2>
+                      <div className="book-chapter-rule" aria-hidden="true" />
+                    </div>
                   )}
 
                   {section.content && (
-                    <p className="text-[15px] leading-[1.85] text-slate-700 dark:text-slate-300">
+                    <p className="book-prose">
                       <ClickableText
                         text={section.content}
                         selectedSentence={selectedSentence}
@@ -531,7 +712,7 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
                   )}
 
                   {section.points.length > 0 && (
-                    <ul className="space-y-2 pl-5 list-disc marker:text-blue-500/80 text-[15px] leading-[1.8] text-slate-700 dark:text-slate-300">
+                    <ul className="book-prose space-y-2.5 pl-6 list-disc marker:text-slate-400">
                       {section.points.map((pt, pIdx) => (
                         <li key={pIdx}>
                           <ClickableText
@@ -546,10 +727,10 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
                   )}
 
                   {section.sourceQuote && (
-                    <p className="flex items-start gap-1.5 text-xs italic text-slate-500 dark:text-slate-400 pl-3 border-l-2 border-slate-200 dark:border-slate-700 mt-1">
-                      <Quote className="h-3 w-3 shrink-0 mt-0.5 text-slate-400" />
+                    <p className="flex items-start gap-1.5 text-[12px] italic text-slate-500 pl-3 border-l-2 border-[#E2E8F0] mt-1 max-w-[68ch]">
+                      <Quote className="h-3.5 w-3.5 shrink-0 mt-0.5 text-slate-400" strokeWidth={1.75} />
                       <span>
-                        <span className="not-italic font-medium text-slate-600 dark:text-slate-300">
+                        <span className="not-italic font-medium text-slate-600">
                           {t.examSprint.sourceQuoteLabel}:{' '}
                         </span>
                         “{section.sourceQuote}”
@@ -561,11 +742,11 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
 
               {/* Diagram described in text */}
               {answer.diagramText && (
-                <section className="space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800">
-                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <section className="space-y-2 pt-4 border-t border-slate-100">
+                  <h2 className="text-sm font-semibold text-[#0F172A]">
                     {t.examSprint.diagramLabel}
                   </h2>
-                  <pre className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-4 text-xs sm:text-[13px] leading-relaxed font-mono text-slate-800 dark:text-slate-200 overflow-x-auto whitespace-pre-wrap">
+                  <pre className="rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] p-4 text-xs sm:text-[13px] leading-relaxed font-mono text-slate-800 overflow-x-auto whitespace-pre-wrap">
                     {answer.diagramText}
                   </pre>
                 </section>
@@ -573,33 +754,33 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
 
               {/* Small comparison/summary table */}
               {answer.table && answer.table.headers.length > 0 && (
-                <section className="space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <section className="space-y-2 pt-4 border-t border-slate-100">
                   {answer.table.caption && (
-                    <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    <h2 className="text-sm font-semibold text-[#0F172A]">
                       {answer.table.caption}
                     </h2>
                   )}
-                  <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                  <div className="overflow-x-auto rounded-lg border border-[#E2E8F0]">
                     <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                      <thead className="bg-slate-50 dark:bg-slate-950/70">
+                      <thead className="bg-[#F7FAFC]">
                         <tr>
                           {answer.table.headers.map((h, i) => (
                             <th
                               key={i}
-                              className="px-3.5 py-2.5 font-semibold text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700"
+                              className="px-3.5 py-2.5 font-semibold text-[#0F172A] border-b border-[#E2E8F0]"
                             >
                               {h}
                             </th>
                           ))}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      <tbody className="divide-y divide-[#E2E8F0]">
                         {answer.table.rows.map((row, rIdx) => (
                           <tr key={rIdx}>
                             {row.map((cell, cIdx) => (
                               <td
                                 key={cIdx}
-                                className="px-3.5 py-2.5 text-slate-700 dark:text-slate-300 align-top"
+                                className="px-3.5 py-2.5 text-slate-700 align-top"
                               >
                                 <ClickableText
                                   text={cell}
@@ -619,11 +800,11 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
 
               {/* Example */}
               {answer.example && (
-                <section className="rounded-lg border border-blue-100 dark:border-blue-900/50 bg-blue-50/40 dark:bg-blue-950/25 p-4 space-y-1.5">
-                  <h2 className="text-xs font-semibold text-blue-700 dark:text-blue-300">
+                <section className="rounded-lg border border-[#87CEFA] bg-[#87CEFA]/20 p-4 space-y-1.5">
+                  <h2 className="text-xs font-semibold text-[#0369a1]">
                     {t.examSprint.exampleLabel}
                   </h2>
-                  <p className="text-sm leading-[1.8] text-slate-800 dark:text-slate-200">
+                  <p className="text-sm leading-[1.8] text-slate-800">
                     <ClickableText
                       text={answer.example}
                       selectedSentence={selectedSentence}
@@ -636,11 +817,11 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
 
               {/* Conclusion */}
               {answer.conclusion && (
-                <section className="space-y-1.5 pt-4 border-t border-slate-100 dark:border-slate-800">
-                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <section className="space-y-1.5 pt-4 border-t border-slate-100">
+                  <h2 className="text-sm font-semibold text-[#0F172A]">
                     {t.examSprint.conclusionLabel}
                   </h2>
-                  <p className="text-[15px] leading-[1.85] text-slate-700 dark:text-slate-300">
+                  <p className="text-[15px] leading-[1.85] text-slate-700">
                     <ClickableText
                       text={answer.conclusion}
                       selectedSentence={selectedSentence}
@@ -651,24 +832,53 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
                 </section>
               )}
 
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-100">
                 Built strictly from your uploaded Notes. {t.aiDisclaimer}
               </p>
+
+              {(onPrevQuestion || onNextQuestion) ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-[#E2E8F0]">
+                  <button
+                    type="button"
+                    disabled={!hasPrevQuestion}
+                    onClick={onPrevQuestion}
+                    className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E2E8F0] bg-white px-3 py-1.5 text-[12px] font-medium text-[#0F172A] hover:bg-[#F7FAFC] disabled:opacity-40 transition-colors cursor-pointer"
+                  >
+                    <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+                    Previous answer
+                  </button>
+                  {questionList && questionList.length > 0 ? (
+                    <span className="font-mono text-[12px] tabular-nums text-slate-500">
+                      Page {Math.max(1, questionList.findIndex((i) => i.id === question.id) + 1)} of {questionList.length}
+                    </span>
+                  ) : null}
+                  <button
+                    type="button"
+                    disabled={!hasNextQuestion}
+                    onClick={onNextQuestion}
+                    className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#00BFFF] px-3 py-1.5 text-[12px] font-semibold text-[#0F172A] hover:bg-[#00aee8] disabled:opacity-40 transition-colors cursor-pointer"
+                  >
+                    Next answer
+                    <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                  </button>
+                </div>
+              ) : null}
             </div>
           )}
         </article>
 
-        {/* LineLens Side Panel */}
-        <aside className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 lg:sticky lg:top-20 max-h-[78vh] overflow-y-auto">
+        {/* Internal LineLens Side Panel (hidden when external right panel handles Line Tutor) */}
+        {!externalLineLens ? (
+        <aside className="lg:col-span-5 rounded-xl border border-[#E2E8F0] bg-white p-6 lg:sticky lg:top-20 max-h-[78vh] overflow-y-auto">
           {!selectedSentence && (
             <div className="py-12 text-center">
-              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#87CEFA]/20 text-[#0369a1]">
                 <Search className="h-5 w-5" />
               </div>
-              <p className="mt-4 text-sm font-medium text-slate-900 dark:text-slate-100">
+              <p className="mt-4 text-sm font-medium text-[#0F172A]">
                 LineLens
               </p>
-              <p className="mt-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+              <p className="mt-1.5 text-xs sm:text-sm text-slate-500 max-w-xs mx-auto">
                 {t.examSprint.clickSentenceHint}
               </p>
             </div>
@@ -677,14 +887,14 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
           {selectedSentence && (
             <div className="space-y-5">
               <div>
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                <p className="text-xs font-medium text-slate-500">
                   {t.linelens.originalSentence}
                 </p>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-950/70 rounded-lg p-3.5 border border-slate-100 dark:border-slate-800">
+                <p className="mt-1.5 text-sm leading-relaxed text-[#0F172A] bg-[#F7FAFC] rounded-lg p-3.5 border border-slate-100">
                   {selectedSentence}
                 </p>
                 {activeSelectionCount >= 2 && (
-                  <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+                  <p className="mt-2 text-xs text-amber-700">
                     {t.linelens.repeatSignal.replace(
                       '{count}',
                       String(activeSelectionCount)
@@ -696,7 +906,7 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
               {lensLoading && <LineLensSkeleton />}
 
               {lensError && (
-                <div className="flex items-start gap-2 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 p-3 text-xs text-red-700 dark:text-red-300">
+                <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
                   <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                   <div className="space-y-1.5">
                     <p>{lensError}</p>
@@ -715,38 +925,38 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
                 <>
                   <div className="space-y-4 text-sm">
                     <div>
-                      <h3 className="text-xs font-semibold text-blue-600 dark:text-blue-400">
+                      <h3 className="text-xs font-semibold text-[#0369a1]">
                         {t.linelens.simpleExplanation}
                       </h3>
-                      <p className="mt-1 leading-relaxed text-slate-700 dark:text-slate-200">
+                      <p className="mt-1 leading-relaxed text-slate-700">
                         {explanation.simpleExplanation}
                       </p>
                     </div>
 
                     <div>
-                      <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      <h3 className="text-xs font-semibold text-[#0F172A]">
                         {t.linelens.analogy}
                       </h3>
-                      <p className="mt-1 leading-relaxed text-slate-600 dark:text-slate-300">
+                      <p className="mt-1 leading-relaxed text-slate-600">
                         {explanation.analogy}
                       </p>
                     </div>
 
                     {explanation.technicalTerms.length > 0 && (
                       <div>
-                        <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                        <h3 className="text-xs font-semibold text-[#0F172A]">
                           {t.linelens.technicalTerms}
                         </h3>
                         <dl className="mt-2 space-y-2">
                           {explanation.technicalTerms.map((term, i) => (
                             <div
                               key={i}
-                              className="rounded-lg bg-slate-50 dark:bg-slate-950/60 px-3 py-2 border border-slate-100 dark:border-slate-800"
+                              className="rounded-lg bg-[#F7FAFC] px-3 py-2 border border-slate-100"
                             >
-                              <dt className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                              <dt className="text-xs font-semibold text-[#0F172A]">
                                 {term.term}
                               </dt>
-                              <dd className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                              <dd className="text-xs text-slate-600 mt-0.5">
                                 {term.meaning}
                               </dd>
                             </div>
@@ -756,35 +966,31 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
                     )}
 
                     <div>
-                      <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      <h3 className="text-xs font-semibold text-[#0F172A]">
                         {t.linelens.whyItMatters}
                       </h3>
-                      <p className="mt-1 leading-relaxed text-slate-600 dark:text-slate-300">
+                      <p className="mt-1 leading-relaxed text-slate-600">
                         {explanation.whyItMatters}
                       </p>
                     </div>
 
-                    <div className="rounded-lg border border-blue-100 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-950/30 p-3.5">
-                      <h3 className="text-xs font-semibold text-blue-700 dark:text-blue-300">
+                    <div className="rounded-lg border border-[#87CEFA] bg-[#87CEFA]/20 p-3.5">
+                      <h3 className="text-xs font-semibold text-[#0369a1]">
                         {t.linelens.exampleQuestion}
                       </h3>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                      <p className="mt-1 text-xs leading-relaxed text-slate-700">
                         {explanation.exampleQuestion}
                       </p>
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
+                  <div className="pt-4 border-t border-slate-100 flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => {
                         if (!activeSaved) onSaveConcept(explanation, {});
                       }}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
-                        activeSaved
-                          ? 'border-blue-500/40 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
-                          : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${ activeSaved ? 'border-[#00BFFF] bg-[#87CEFA]/20 text-[#0369a1]' : 'border-[#E2E8F0] text-slate-700 hover:bg-slate-100' }`}
                     >
                       {activeSaved ? (
                         <BookmarkCheck className="h-3.5 w-3.5" />
@@ -811,11 +1017,7 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
                           });
                         }
                       }}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
-                        activeSaved?.isUnderstood
-                          ? 'border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-                          : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${ activeSaved?.isUnderstood ? 'border-emerald-500/40 bg-emerald-50 text-emerald-700' : 'border-[#E2E8F0] text-slate-700 hover:bg-slate-100' }`}
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       {activeSaved?.isUnderstood
@@ -840,11 +1042,7 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
                           });
                         }
                       }}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
-                        activeSaved?.isDifficult && !activeSaved?.isUnderstood
-                          ? 'border-amber-500/50 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
-                          : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${ activeSaved?.isDifficult && !activeSaved?.isUnderstood ? 'border-amber-500/50 bg-amber-50 text-amber-700' : 'border-[#E2E8F0] text-slate-700 hover:bg-slate-100' }`}
                     >
                       <AlertTriangle className="h-3.5 w-3.5" />
                       {activeSaved?.isDifficult && !activeSaved?.isUnderstood
@@ -857,6 +1055,7 @@ export const ExamAnswerPanel: React.FC<ExamAnswerPanelProps> = ({
             </div>
           )}
         </aside>
+        ) : null}
       </div>
     </div>
   );

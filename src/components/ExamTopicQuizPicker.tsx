@@ -42,19 +42,19 @@ export const ExamTopicQuizPicker: React.FC<ExamTopicQuizPickerProps> = ({
   };
 
   return (
-    <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+    <section className="rounded-xl border border-[#E2E8F0] bg-white overflow-hidden">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+        className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#F7FAFC] transition-colors"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <ListChecks className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
+          <ListChecks className="h-4 w-4 text-[#0369a1] shrink-0" />
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <p className="text-sm font-semibold text-[#0F172A]">
               Topic-wise MCQ Practice
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500">
               Pick one or more units, questions per unit (5/10/15), difficulty, and quiz order.
             </p>
           </div>
@@ -67,15 +67,15 @@ export const ExamTopicQuizPicker: React.FC<ExamTopicQuizPickerProps> = ({
       </button>
 
       {open && (
-        <div className="px-5 pb-5 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-4">
+        <div className="px-5 pb-5 pt-2 border-t border-slate-100 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+            <span className="text-xs font-medium text-slate-600">
               Units ({selectedUnits.length}/{units.length} selected)
             </span>
             <button
               type="button"
               onClick={() => setSelectedUnits(allSelected ? [] : units)}
-              className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+              className="text-xs font-medium text-[#0369a1] hover:underline cursor-pointer"
             >
               {allSelected ? 'Clear all' : 'Select all'}
             </button>
@@ -87,17 +87,13 @@ export const ExamTopicQuizPicker: React.FC<ExamTopicQuizPickerProps> = ({
               return (
                 <label
                   key={unit}
-                  className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors ${
-                    checked
-                      ? 'border-blue-500/70 bg-blue-50/70 dark:bg-blue-950/30 text-blue-900 dark:text-blue-100'
-                      : 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'
-                  }`}
+                  className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors ${ checked ? 'border-[#00BFFF] bg-[#87CEFA]/20 text-[#0369a1]' : 'border-[#E2E8F0] text-slate-700 hover:bg-[#F7FAFC]' }`}
                 >
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={() => toggleUnit(unit)}
-                    className="accent-blue-600 cursor-pointer shrink-0"
+                    className="accent-[#00BFFF] cursor-pointer shrink-0"
                   />
                   <span className="truncate font-medium">{unit}</span>
                 </label>
@@ -107,7 +103,7 @@ export const ExamTopicQuizPicker: React.FC<ExamTopicQuizPickerProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <span className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+              <span className="block text-xs font-medium text-slate-600 mb-1.5">
                 Questions per unit
               </span>
               <div className="grid grid-cols-3 gap-1.5">
@@ -116,11 +112,7 @@ export const ExamTopicQuizPicker: React.FC<ExamTopicQuizPickerProps> = ({
                     key={n}
                     type="button"
                     onClick={() => setQuestionsPerUnit(n)}
-                    className={`py-2 text-xs font-mono font-medium rounded-lg border transition-colors cursor-pointer ${
-                      questionsPerUnit === n
-                        ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                    }`}
+                    className={`py-2 text-xs font-mono font-medium rounded-lg border transition-colors cursor-pointer ${ questionsPerUnit === n ? 'border-[#00BFFF] bg-[#87CEFA]/20 text-[#0369a1]' : 'border-[#E2E8F0] text-slate-700' }`}
                   >
                     {n}
                   </button>
@@ -129,13 +121,13 @@ export const ExamTopicQuizPicker: React.FC<ExamTopicQuizPickerProps> = ({
             </div>
 
             <div>
-              <span className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+              <span className="block text-xs font-medium text-slate-600 mb-1.5">
                 Difficulty
               </span>
               <select
                 value={difficulty}
                 onChange={(e) => setDifficulty(e.target.value as QuizDifficulty)}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
+                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] px-3 py-2 text-xs text-[#0F172A] cursor-pointer"
               >
                 <option value="mixed">Mixed</option>
                 <option value="easy">Easy</option>
@@ -145,13 +137,13 @@ export const ExamTopicQuizPicker: React.FC<ExamTopicQuizPickerProps> = ({
             </div>
 
             <div>
-              <span className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+              <span className="block text-xs font-medium text-slate-600 mb-1.5">
                 Quiz order
               </span>
               <select
                 value={runMode}
                 onChange={(e) => setRunMode(e.target.value as QuizRunMode)}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
+                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] px-3 py-2 text-xs text-[#0F172A] cursor-pointer"
               >
                 <option value="by_topic">One topic at a time</option>
                 <option value="mixed">All selected topics mixed</option>
@@ -159,8 +151,8 @@ export const ExamTopicQuizPicker: React.FC<ExamTopicQuizPickerProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <span className="text-xs font-mono tabular-nums text-slate-500">
               {selectedUnits.length * questionsPerUnit} total MCQs
             </span>
             <button
@@ -169,7 +161,7 @@ export const ExamTopicQuizPicker: React.FC<ExamTopicQuizPickerProps> = ({
               onClick={() =>
                 onStart({ units: selectedUnits, questionsPerUnit, difficulty, runMode })
               }
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-[#00BFFF] text-[#0F172A] hover:bg-[#00a6e0] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
             >
               <CheckSquare className="h-3.5 w-3.5" />
               Generate Topic MCQs

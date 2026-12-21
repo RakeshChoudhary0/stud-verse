@@ -111,7 +111,7 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
       ? 'text-emerald-500'
       : pct >= 35
       ? 'text-amber-500'
-      : 'text-blue-600 dark:text-blue-500';
+      : 'text-[#0369a1]';
 
   return (
     <div className="space-y-6">
@@ -120,22 +120,22 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline mb-2 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0369a1] hover:underline mb-2 cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             {t.myPlans.backToPlans}
           </button>
-          <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-slate-50">
+          <h1 className="text-2xl sm:text-3xl font-semibold text-[#0F172A]">
             {plan.subjectName.trim() || t.myPlans.untitled}
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-2">
+          <p className="mt-1 text-sm text-slate-600 flex flex-wrap items-center gap-2">
             <span>{plan.examDate ? formatDate(plan.examDate, uiLanguage) : 'No date'}</span>
             <span aria-hidden="true">·</span>
-            <span className="font-medium text-slate-700 dark:text-slate-300">
+            <span className="font-medium text-slate-700">
               {daysInfo.isOver ? 'Exam over' : t.myPlans.completedLabel}
             </span>
             <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1 text-slate-500">
               <Lock className="h-3 w-3" />
               {t.myPlans.readOnlyLabel}
             </span>
@@ -145,7 +145,7 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
         <button
           type="button"
           onClick={() => onDuplicateForNewExam(plan)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/70 transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg border border-[#87CEFA] bg-[#87CEFA]/20 text-[#0369a1] hover:bg-[#87CEFA]/25 transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
         >
           <Copy className="h-3.5 w-3.5" />
           {t.myPlans.duplicateForNewExam}
@@ -155,7 +155,7 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
       {/* Summary Grid: Readiness Ring + Question Status + Quiz Scores */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Final Readiness */}
-        <section className="lg:col-span-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex items-center gap-5">
+        <section className="lg:col-span-4 rounded-xl border border-[#E2E8F0] bg-white p-5 flex items-center gap-5">
           <div className="relative shrink-0" style={{ width: size, height: size }}>
             <svg
               width={size}
@@ -170,7 +170,7 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
                 r={radius}
                 fill="none"
                 strokeWidth={strokeWidth}
-                className="stroke-slate-100 dark:stroke-slate-800"
+                className="stroke-slate-100"
               />
               <circle
                 cx={size / 2}
@@ -185,60 +185,60 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
               />
             </svg>
             <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-50">
+              <span className="text-xl font-semibold font-mono tabular-nums text-[#0F172A]">
                 {pct}%
               </span>
             </div>
           </div>
 
           <div className="min-w-0 space-y-1">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-sm font-semibold text-[#0F172A]">
               {t.myPlans.finalReadiness}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+            <p className="text-xs text-slate-500 font-mono tabular-nums">
               {readiness.coveredMarks} / {readiness.totalMarks} marks covered
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500">
               {clusters.length} questions ranked
             </p>
           </div>
         </section>
 
         {/* Confidence Breakdown */}
-        <section className="lg:col-span-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-4">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+        <section className="lg:col-span-4 rounded-xl border border-[#E2E8F0] bg-white p-5 flex flex-col justify-between gap-4">
+          <h2 className="text-sm font-semibold text-[#0F172A]">
             {t.myPlans.questionStatusSummary}
           </h2>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <span className="block text-xs text-emerald-700 dark:text-emerald-400">
+              <span className="block text-xs text-emerald-700">
                 {t.examSprint.confKnow}
               </span>
-              <span className="text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-50">
+              <span className="text-2xl font-semibold font-mono tabular-nums text-[#0F172A]">
                 {statusCounts.know}
               </span>
             </div>
             <div>
-              <span className="block text-xs text-amber-700 dark:text-amber-400">
+              <span className="block text-xs text-amber-700">
                 {t.examSprint.confShaky}
               </span>
-              <span className="text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-50">
+              <span className="text-2xl font-semibold font-mono tabular-nums text-[#0F172A]">
                 {statusCounts.shaky}
               </span>
             </div>
             <div>
-              <span className="block text-xs text-red-700 dark:text-red-400">
+              <span className="block text-xs text-red-700">
                 {t.examSprint.confDontKnow}
               </span>
-              <span className="text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-50">
+              <span className="text-2xl font-semibold font-mono tabular-nums text-[#0F172A]">
                 {statusCounts.dontKnow}
               </span>
             </div>
             <div>
-              <span className="block text-xs text-slate-500 dark:text-slate-400">
+              <span className="block text-xs text-slate-500">
                 Unmarked
               </span>
-              <span className="text-2xl font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-50">
+              <span className="text-2xl font-semibold font-mono tabular-nums text-[#0F172A]">
                 {statusCounts.unmarked}
               </span>
             </div>
@@ -246,13 +246,13 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
         </section>
 
         {/* Quiz Scores */}
-        <section className="lg:col-span-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-3">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-            <CheckSquare className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+        <section className="lg:col-span-4 rounded-xl border border-[#E2E8F0] bg-white p-5 flex flex-col justify-between gap-3">
+          <h2 className="text-sm font-semibold text-[#0F172A] flex items-center gap-1.5">
+            <CheckSquare className="h-4 w-4 text-[#0369a1]" />
             {t.myPlans.quizScoresSummary}
           </h2>
           {matchingQuizzes.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-500 leading-relaxed">
               {t.myPlans.noMatchingQuizzes}
             </p>
           ) : (
@@ -260,17 +260,17 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
               {matchingQuizzes.map((attempt) => (
                 <li
                   key={attempt.id}
-                  className="flex items-center justify-between gap-2 text-xs border-b last:border-b-0 border-slate-100 dark:border-slate-800 pb-1.5 last:pb-0"
+                  className="flex items-center justify-between gap-2 text-xs border-b last:border-b-0 border-slate-100 pb-1.5 last:pb-0"
                 >
                   <div className="min-w-0">
-                    <p className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                    <p className="font-medium text-slate-800 truncate">
                       {attempt.topic}
                     </p>
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                    <p className="text-[11px] text-slate-400">
                       {formatDate(attempt.createdAt, uiLanguage)}
                     </p>
                   </div>
-                  <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 shrink-0">
+                  <span className="font-mono tabular-nums font-semibold text-[#0F172A] shrink-0">
                     {attempt.score}/{attempt.totalQuestions} ({Math.round(attempt.percentage)}%)
                   </span>
                 </li>
@@ -283,16 +283,16 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
       {/* Saved Questions & Cached Answers (Read-only, zero regeneration) */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+          <h2 className="text-lg font-semibold text-[#0F172A]">
             {t.examSprint.importantQuestions}
           </h2>
-          <span className="text-xs text-slate-500 dark:text-slate-400">
+          <span className="text-xs text-slate-500">
             {t.myPlans.savedAnswersNote}
           </span>
         </div>
 
         {clusters.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-slate-500">
             No questions were generated for this plan before it ended.
           </div>
         ) : (
@@ -305,18 +305,18 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
               return (
                 <article
                   key={item.id}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3"
+                  className="rounded-xl border border-[#E2E8F0] bg-white p-5 space-y-3"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                     <div className="space-y-1.5 min-w-0">
-                      <p className="text-xs flex flex-wrap items-center gap-2 text-slate-500 dark:text-slate-400">
+                      <p className="text-xs flex flex-wrap items-center gap-2 text-slate-500">
                         <span
                           className={
                             item.tag === 'must'
-                              ? 'text-red-700 dark:text-red-400 font-semibold'
+                              ? 'text-red-700 font-semibold'
                               : item.tag === 'should'
-                              ? 'text-amber-700 dark:text-amber-400 font-semibold'
-                              : 'text-slate-600 dark:text-slate-400 font-medium'
+                              ? 'text-amber-700 font-semibold'
+                              : 'text-slate-600 font-medium'
                           }
                         >
                           {item.tag === 'must'
@@ -333,12 +333,12 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
                         <span
                           className={
                             status === 'know'
-                              ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                              ? 'text-emerald-700 font-medium'
                               : status === 'shaky'
-                              ? 'text-amber-700 dark:text-amber-400 font-medium'
+                              ? 'text-amber-700 font-medium'
                               : status === 'dont_know'
-                              ? 'text-red-700 dark:text-red-400 font-medium'
-                              : 'text-slate-400 dark:text-slate-500'
+                              ? 'text-red-700 font-medium'
+                              : 'text-slate-400'
                           }
                         >
                           {status === 'know'
@@ -350,10 +350,10 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
                             : 'Unmarked'}
                         </span>
                       </p>
-                      <h3 className="text-[15px] font-medium text-slate-900 dark:text-slate-100 leading-snug">
+                      <h3 className="text-[15px] font-medium text-[#0F172A] leading-snug">
                         {item.question}
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-500">
                         {item.evidenceLine}
                       </p>
                     </div>
@@ -362,7 +362,7 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
                       <button
                         type="button"
                         onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline shrink-0 cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0369a1] hover:underline shrink-0 cursor-pointer whitespace-nowrap"
                       >
                         {isExpanded ? 'Hide saved answer' : 'View saved answer'}
                         {isExpanded ? (
@@ -375,9 +375,9 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
                   </div>
 
                   {isExpanded && savedAnswer && (
-                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                    <div className="pt-3 border-t border-slate-100 space-y-3 text-sm text-slate-700 leading-relaxed">
                       {savedAnswer.coverage === 'not_in_notes' ? (
-                        <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">
+                        <p className="text-xs text-amber-700 font-medium">
                           {t.examSprint.notInNotesWarning}
                         </p>
                       ) : (
@@ -386,7 +386,7 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
                           {savedAnswer.sections.map((sec, idx) => (
                             <div key={idx} className="space-y-1">
                               {sec.heading && (
-                                <h4 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">
+                                <h4 className="font-semibold text-[#0F172A] text-sm">
                                   {sec.heading}
                                 </h4>
                               )}
@@ -402,7 +402,7 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
                           ))}
                           {savedAnswer.example && (
                             <p>
-                              <strong className="text-slate-900 dark:text-slate-100">
+                              <strong className="text-[#0F172A]">
                                 {t.examSprint.exampleLabel}:
                               </strong>{' '}
                               {savedAnswer.example}
@@ -410,7 +410,7 @@ export const PreviousPlanSummary: React.FC<PreviousPlanSummaryProps> = ({
                           )}
                           {savedAnswer.conclusion && (
                             <p>
-                              <strong className="text-slate-900 dark:text-slate-100">
+                              <strong className="text-[#0F172A]">
                                 {t.examSprint.conclusionLabel}:
                               </strong>{' '}
                               {savedAnswer.conclusion}

@@ -20,6 +20,9 @@ import {
   extractHandwrittenText,
   gradeStudentAnswer,
   extractTopicsFromText,
+  classifyExamInput,
+  answerExamDoubt,
+  generateExamSuggestions,
 } from './server/ai.js';
 import { randomUUID } from 'crypto';
 import { registerWorkspaceRoutes } from './server/workspaceRoutes.js';
@@ -35,8 +38,15 @@ import {
   saveDocumentMeta,
   upsertExamPlanRecord,
   deleteExamPlanRecord,
+  listExamPlans,
   resetAllSessionData,
 } from './server/supabase.js';
+import {
+  clearExamPlansForAnonFromFile,
+  deleteExamPlanFromFile,
+  listExamPlansForAnonFromFile,
+  upsertExamPlanInFile,
+} from './server/store.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -476,6 +486,72 @@ app.post('/api/ai/grade-answer', async (req: Request, res: Response) => {
   }
 });
 
+app.post('/api/ai/classify-exam-input', async (req: Request, res: Response) => {
+  try {
+    const parsed = z
+      .object({
+        text: z.string().trim().min(2, 'Enter a question or doubt first.').max(2000),
+        language: LanguageSchema,
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid input.' });
+    }
+    const result = await classifyExamInput(parsed.data.text, parsed.data.language);
+    res.json(result);
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.post('/api/ai/exam-doubt', async (req: Request, res: Response) => {
+  try {
+    const parsed = z
+      .object({
+        question: z.string().trim().min(2, 'Type a doubt first.').max(2000),
+        notes: ContentSchema,
+        language: LanguageSchema,
+        style: z.enum(['exam', 'simple']).optional().default('exam'),
+        thread: z
+          .array(
+            z.object({
+              role: z.enum(['user', 'assistant']),
+              text: z.string().max(4000),
+            })
+          )
+          .max(12)
+          .optional()
+          .default([]),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid doubt request.' });
+    }
+    const result = await answerExamDoubt(parsed.data);
+    res.json(result);
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.post('/api/ai/exam-suggestions', async (req: Request, res: Response) => {
+  try {
+    const parsed = z
+      .object({
+        notes: ContentSchema,
+        language: LanguageSchema,
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid suggestions request.' });
+    }
+    const prompts = await generateExamSuggestions(parsed.data.notes, parsed.data.language);
+    res.json({ prompts });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
 // Learning Curve workspace routes (in-memory store, scoped by anonymous ID)
 registerWorkspaceRoutes(app, { getAnonId, handleError });
 
@@ -578,13 +654,45 @@ app.post('/api/data/documents', async (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/data/exam-plans', async (req: Request, res: Response) => {
+app.get('/api/data/exam-plans', async (req: Request, res: Response) => {
   try {
-    if (!isSupabaseConfigured()) return res.json({ configured: false, plan: null });
     const anonId = getAnonId(req, res);
     if (!anonId) return;
-    const plan = await upsertExamPlanRecord(anonId, req.body);
-    res.json({ configured: true, plan });
+    if (isSupabaseConfigured()) {
+      try {
+        const plans = await listExamPlans(anonId);
+        return res.json({ configured: true, storage: 'supabase', plans });
+      } catch (err) {
+        console.warn(
+          '[STUDYVERSE] Supabase exam plans load failed; falling back to data/exam-plans.json:',
+          (err as Error)?.message || err
+        );
+      }
+    }
+    const plans = listExamPlansForAnonFromFile(anonId);
+    res.json({ configured: true, storage: 'file', plans });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+app.post('/api/data/exam-plans', async (req: Request, res: Response) => {
+  try {
+    const anonId = getAnonId(req, res);
+    if (!anonId) return;
+    const savedLocal = upsertExamPlanInFile(anonId, req.body || {});
+    if (isSupabaseConfigured()) {
+      try {
+        const plan = await upsertExamPlanRecord(anonId, savedLocal);
+        return res.json({ configured: true, storage: 'supabase', plan });
+      } catch (err) {
+        console.warn(
+          '[STUDYVERSE] Supabase exam plan save failed; kept in data/exam-plans.json:',
+          (err as Error)?.message || err
+        );
+      }
+    }
+    res.json({ configured: true, storage: 'file', plan: savedLocal });
   } catch (err) {
     handleError(res, err);
   }
@@ -592,11 +700,22 @@ app.post('/api/data/exam-plans', async (req: Request, res: Response) => {
 
 app.delete('/api/data/exam-plans/:id', async (req: Request, res: Response) => {
   try {
-    if (!isSupabaseConfigured()) return res.json({ configured: false });
     const anonId = getAnonId(req, res);
     if (!anonId) return;
-    await deleteExamPlanRecord(anonId, String(req.params.id));
-    res.json({ configured: true, ok: true });
+    const id = String(req.params.id);
+    deleteExamPlanFromFile(anonId, id);
+    if (isSupabaseConfigured()) {
+      try {
+        await deleteExamPlanRecord(anonId, id);
+        return res.json({ configured: true, storage: 'supabase', ok: true });
+      } catch (err) {
+        console.warn(
+          '[STUDYVERSE] Supabase exam plan delete failed; removed locally:',
+          (err as Error)?.message || err
+        );
+      }
+    }
+    res.json({ configured: true, storage: 'file', ok: true });
   } catch (err) {
     handleError(res, err);
   }
@@ -604,9 +723,10 @@ app.delete('/api/data/exam-plans/:id', async (req: Request, res: Response) => {
 
 app.delete('/api/data/reset', async (req: Request, res: Response) => {
   try {
-    if (!isSupabaseConfigured()) return res.json({ configured: false, ok: true });
     const anonId = getAnonId(req, res);
     if (!anonId) return;
+    clearExamPlansForAnonFromFile(anonId);
+    if (!isSupabaseConfigured()) return res.json({ configured: false, ok: true });
     await resetAllSessionData(anonId);
     res.json({ configured: true, ok: true });
   } catch (err) {

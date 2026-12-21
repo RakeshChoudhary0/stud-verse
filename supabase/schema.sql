@@ -217,3 +217,47 @@ drop policy if exists exam_plans_delete_own on public.exam_plans;
 create policy exam_plans_delete_own on public.exam_plans
   for delete using (anonymous_session_id = public.request_anonymous_session_id());
 
+-- 6. workspace_sessions (Living Document 3-pane workspace persistence)
+create table if not exists public.workspace_sessions (
+  id text primary key check (char_length(id) between 1 and 128),
+  anonymous_session_id text not null check (char_length(anonymous_session_id) between 8 and 128),
+  title text not null default 'New Study Session' check (char_length(title) between 1 and 200),
+  track text not null default 'New session',
+  source_type text not null default 'prompt' check (source_type in ('prompt', 'pdf', 'pptx', 'txt', 'docx', 'paste')),
+  source_name text,
+  prompt text,
+  versions jsonb not null default '[]'::jsonb,
+  doubts jsonb not null default '[]'::jsonb,
+  attempts jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_workspace_sessions_anon
+  on public.workspace_sessions (anonymous_session_id, updated_at desc);
+
+drop trigger if exists trg_workspace_sessions_updated_at on public.workspace_sessions;
+create trigger trg_workspace_sessions_updated_at
+  before update on public.workspace_sessions
+  for each row execute function public.set_updated_at();
+
+alter table public.workspace_sessions enable row level security;
+
+drop policy if exists workspace_sessions_select_own on public.workspace_sessions;
+create policy workspace_sessions_select_own on public.workspace_sessions
+  for select using (anonymous_session_id = public.request_anonymous_session_id());
+
+drop policy if exists workspace_sessions_insert_own on public.workspace_sessions;
+create policy workspace_sessions_insert_own on public.workspace_sessions
+  for insert with check (anonymous_session_id = public.request_anonymous_session_id());
+
+drop policy if exists workspace_sessions_update_own on public.workspace_sessions;
+create policy workspace_sessions_update_own on public.workspace_sessions
+  for update using (anonymous_session_id = public.request_anonymous_session_id())
+  with check (anonymous_session_id = public.request_anonymous_session_id());
+
+drop policy if exists workspace_sessions_delete_own on public.workspace_sessions;
+create policy workspace_sessions_delete_own on public.workspace_sessions
+  for delete using (anonymous_session_id = public.request_anonymous_session_id());
+
+

@@ -7,6 +7,7 @@ import {
   type CodeMeta,
   type DiagramSpec,
   type DocBlock,
+  type DocSummary,
   type DocVersion,
   type DoubtMode,
   type DoubtThreadMessage,
@@ -21,8 +22,8 @@ import {
   type TopicTradeoffs,
   type WorkspaceSession,
 } from '../src/types/workspace.js';
+import { GEMINI_MODEL } from './model.js';
 
-const MODEL_NAME = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
 const TEMPERATURE = 0.15;
 export const DISCLAIMER_TEXT = 'AI-generated study aid; verify critical details and may contain errors.';
 
@@ -801,9 +802,144 @@ export interface GeneratedDocument {
   mcqs: McqQuestion[];
   interview: BankItem[];
   competitive: BankItem[];
+  summary?: DocSummary;
   extractionNotice?: string;
   sourceMode: SourceMode;
   fallbackReason?: FallbackReason;
+}
+
+function deriveFallbackSummary(
+  blocks: DocBlock[],
+  roadmap: RoadmapStep[],
+  topic: string
+): DocSummary {
+  const topicBlocks = blocks.filter((b) => b.kind === 'topic' && b.topic);
+  const points: string[] = [];
+  const pushPoint = (raw: string) => {
+    const clean = clip(raw.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim(), 220);
+    if (clean.length >= 16 && !points.some((p) => p.toLowerCase() === clean.toLowerCase())) {
+      points.push(clean);
+    }
+  };
+
+  for (const b of topicBlocks) {
+    if (points.length >= 7) break;
+    const t = b.topic as TopicCard;
+    const lead = t.intuition || t.mechanism.split(/\n+/)[0] || '';
+    if (lead) pushPoint(`${t.title}: ${lead}`);
+  }
+  if (points.length < 5) {
+    for (const r of roadmap) {
+      if (points.length >= 6) break;
+      pushPoint(`${r.title}${r.summary || r.detail ? `: ${r.summary || r.detail}` : ''}`);
+    }
+  }
+  if (points.length < 5) {
+    for (const b of blocks) {
+      if (points.length >= 5) break;
+      if (b.kind === 'paragraph' || b.kind === 'example' || b.kind === 'note') {
+        pushPoint(b.text);
+      }
+    }
+  }
+  if (points.length === 0) {
+    pushPoint(`Core concepts, mechanisms, and practical applications of ${topic}.`);
+  }
+
+  const keyTerms: DocSummary['keyTerms'] = [];
+  const pushTerm = (termRaw: string, defRaw: string) => {
+    const term = clip(termRaw.trim(), 60);
+    const definition = clip(defRaw.trim(), 160);
+    if (
+      term.length >= 2 &&
+      !keyTerms.some((k) => k.term.toLowerCase() === term.toLowerCase())
+    ) {
+      keyTerms.push({
+        term,
+        definition: definition || `Key concept covered in this ${topic} study document.`,
+      });
+    }
+  };
+
+  for (const b of topicBlocks) {
+    if (keyTerms.length >= 6) break;
+    const t = b.topic as TopicCard;
+    const firstSentence =
+      (t.intuition || t.mechanism).split(/(?<=[.!?])\s+/)[0] || t.intuition || '';
+    pushTerm(t.title, firstSentence);
+  }
+  if (keyTerms.length < 4) {
+    for (const r of roadmap) {
+      if (keyTerms.length >= 6) break;
+      pushTerm(r.title, r.summary || r.detail || `Stage ${r.step} in the ${topic} roadmap.`);
+    }
+  }
+
+  return {
+    points: points.slice(0, 7),
+    keyTerms: keyTerms.slice(0, 6),
+  };
+}
+
+function normalizeSummary(
+  raw: DocSummary | undefined,
+  blocks: DocBlock[],
+  roadmap: RoadmapStep[],
+  topic: string
+): DocSummary {
+  const fallback = deriveFallbackSummary(blocks, roadmap, topic);
+  if (!raw) return fallback;
+
+  const cleanPoints = (raw.points || [])
+    .map((p) => clip(String(p || '').replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim(), 240))
+    .filter((p) => p.length >= 8);
+  const points = [...cleanPoints];
+  for (const fp of fallback.points) {
+    if (points.length >= 5) break;
+    if (!points.some((p) => p.toLowerCase() === fp.toLowerCase())) points.push(fp);
+  }
+
+  const cleanTerms = (raw.keyTerms || [])
+    .map((k) => ({
+      term: clip(String(k?.term || '').trim(), 60),
+      definition: clip(String(k?.definition || '').trim(), 180),
+    }))
+    .filter((k) => k.term.length >= 2 && k.definition.length >= 4);
+  const keyTerms = [...cleanTerms];
+  for (const ft of fallback.keyTerms) {
+    if (keyTerms.length >= 4) break;
+    if (!keyTerms.some((k) => k.term.toLowerCase() === ft.term.toLowerCase())) keyTerms.push(ft);
+  }
+
+  return {
+    points: points.slice(0, 7),
+    keyTerms: keyTerms.slice(0, 6),
+  };
+}
+
+function inferMcqTopic(
+  mcq: McqQuestion,
+  blocks: DocBlock[],
+  diagrams: DiagramSpec[],
+  fallbackTopic: string
+): string {
+  if (mcq.topic && mcq.topic.trim()) return clip(mcq.topic.trim(), 48);
+  const anchor = mcq.anchor?.trim().toUpperCase();
+  if (anchor) {
+    const matchedBlock = blocks.find((b) => b.anchor?.toUpperCase() === anchor);
+    if (matchedBlock?.topic?.title) return clip(matchedBlock.topic.title, 48);
+    if (matchedBlock?.kind === 'heading' && matchedBlock.text) return clip(matchedBlock.text, 48);
+    const matchedDiagram = diagrams.find((d) => d.anchor?.toUpperCase() === anchor);
+    if (matchedDiagram?.title) return clip(matchedDiagram.title, 48);
+    if (matchedBlock) {
+      const prevHeading = blocks
+        .filter((b) => (b.kind === 'heading' || b.kind === 'topic') && b.line <= matchedBlock.line)
+        .sort((a, b) => b.line - a.line)[0];
+      if (prevHeading?.topic?.title) return clip(prevHeading.topic.title, 48);
+      if (prevHeading?.text) return clip(prevHeading.text, 48);
+    }
+  }
+  return clip(fallbackTopic || 'General', 48);
 }
 
 type PlacedDiagram = DiagramSpec & { afterHeading?: string };
@@ -833,6 +969,7 @@ function assembleDoc(args: {
   mcqs?: Array<Partial<McqQuestion> & { question: string; options: [string, string, string, string]; correctIndex: number; explanation: string; lineRef?: number }>;
   interview?: BankItem[];
   competitive?: BankItem[];
+  summary?: DocSummary;
   extractionNotice?: string;
   topic?: string;
   sourceMode?: SourceMode;
@@ -878,9 +1015,13 @@ function assembleDoc(args: {
       correctIndex: m.correctIndex,
       explanation: m.explanation || 'Review the related paragraph in the document.',
       anchor,
+      topic: m.topic?.trim() || undefined,
     };
   });
-  const mcqs = ensureMcqCount(providedMcqs, blocks, topic, 10);
+  const mcqs = ensureMcqCount(providedMcqs, blocks, topic, 10).map((m) => ({
+    ...m,
+    topic: inferMcqTopic(m, blocks, diagrams, topic),
+  }));
 
   const interview = ensureBankCount(
     args.interview || [],
@@ -895,6 +1036,10 @@ function assembleDoc(args: {
     10
   );
 
+  const summary = args.isGreeting
+    ? undefined
+    : normalizeSummary(args.summary, blocks, roadmap, topic);
+
   return {
     title: args.title,
     track: args.track,
@@ -905,6 +1050,7 @@ function assembleDoc(args: {
     mcqs,
     interview,
     competitive,
+    summary,
     extractionNotice: args.extractionNotice,
     sourceMode: args.sourceMode || 'fallback',
     fallbackReason: args.fallbackReason,
@@ -1176,6 +1322,19 @@ const LlmMcqSchema = z.object({
   correctIndex: z.number().int().min(0).max(3),
   explanation: z.string().default(''),
   anchorId: z.string().optional(),
+  topic: z.string().optional(),
+});
+
+const LlmSummarySchema = z.object({
+  points: z.array(z.string().min(1)).default([]),
+  keyTerms: z
+    .array(
+      z.object({
+        term: z.string().min(1),
+        definition: z.string().min(1),
+      })
+    )
+    .default([]),
 });
 
 const LlmInterviewSchema = z.object({
@@ -1200,6 +1359,7 @@ const LlmCoreSchema = z.object({
   track: z.string().min(1).max(80),
   title: z.string().min(1).max(160),
   disclaimer: z.string().min(1).default(DISCLAIMER_TEXT),
+  summary: LlmSummarySchema.optional(),
   roadmap: z.array(LlmRoadmapSchema).min(6).max(12),
   blocks: z.array(LlmBlockSchema).min(8),
   diagrams: z.array(LlmDiagramSchema).default([]),
@@ -1290,8 +1450,9 @@ const GENERATED_JSON_SCHEMA = {
           correctIndex: { type: 'integer' },
           explanation: { type: 'string' },
           anchorId: { type: 'string' },
+          topic: { type: 'string' },
         },
-        required: ['id', 'question', 'options', 'correctIndex', 'explanation', 'anchorId'],
+        required: ['id', 'question', 'options', 'correctIndex', 'explanation', 'anchorId', 'topic'],
       },
     },
     interviewQuestions: {
@@ -1346,11 +1507,29 @@ const CORE_JSON_SCHEMA = {
     track: GENERATED_JSON_SCHEMA.properties.track,
     title: GENERATED_JSON_SCHEMA.properties.title,
     disclaimer: GENERATED_JSON_SCHEMA.properties.disclaimer,
+    summary: {
+      type: 'object',
+      properties: {
+        points: { type: 'array', items: { type: 'string' } },
+        keyTerms: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              term: { type: 'string' },
+              definition: { type: 'string' },
+            },
+            required: ['term', 'definition'],
+          },
+        },
+      },
+      required: ['points', 'keyTerms'],
+    },
     roadmap: GENERATED_JSON_SCHEMA.properties.roadmap,
     blocks: GENERATED_JSON_SCHEMA.properties.blocks,
     diagrams: GENERATED_JSON_SCHEMA.properties.diagrams,
   },
-  required: ['isGreeting', 'track', 'title', 'disclaimer', 'roadmap', 'blocks', 'diagrams'],
+  required: ['isGreeting', 'track', 'title', 'disclaimer', 'summary', 'roadmap', 'blocks', 'diagrams'],
 };
 
 const BANK_JSON_SCHEMA = {
@@ -1477,7 +1656,7 @@ async function geminiCall<T>(
   try {
     const interaction = await withTimeout(
       ai.interactions.create({
-        model: MODEL_NAME,
+        model: GEMINI_MODEL,
         system_instruction: systemInstruction,
         input: prompt,
         store: false,
@@ -1531,16 +1710,16 @@ async function geminiCall<T>(
 }
 
 const CORE_PROMPT_SYSTEM =
-  'You are an expert curriculum designer for students. Build a complete, accurate, textbook-grade study document from the request. Never write a short summary or filler. First decide if the request is only a greeting or chitchat. For a greeting, set isGreeting true and return empty roadmap, blocks, and diagrams; do not invent a subject name. For a real topic, set isGreeting false and infer the subject track from the request; do not force a fixed syllabus. Roadmap comes first: 6-10 concrete stages, each with stage, title, summary, and subtopics. Every paragraph block needs heading, content, intuition, failureStory, tradeoffs (use, avoid, failureMode), workedExample, and pitfalls. Never write a short summary or filler. Content must cover: intuition and formal definition, step-by-step mechanism, a concrete worked example with numbers, edge cases and failure modes, and a key exam or interview takeaway. When the subject involves code or algorithms, add complete runnable code blocks with language, code, input, output, and complexity (time and space). Add Mermaid diagrams (type "diagram", id D-1, D-2, ...) with title, mermaid source, and caption, tied to real components in the lesson. Set disclaimer to exactly "AI-generated study aid; verify critical details and may contain errors." Use simple, short sentences. Return strict JSON that matches the schema.';
+  'You are an expert curriculum designer for students. Build a complete, accurate, textbook-grade study document from the request. Never write a short summary or filler for the main lesson. First decide if the request is only a greeting or chitchat. For a greeting, set isGreeting true and return empty summary, roadmap, blocks, and diagrams; do not invent a subject name. For a real topic, set isGreeting false and infer the subject track from the request; do not force a fixed syllabus. Include a top-level summary object with 5-7 concise bullet points summarizing the core ideas and 4-6 keyTerms (each with term and a short one-sentence definition). Roadmap comes first: 6-10 concrete stages, each with stage, title, summary, and subtopics. Every paragraph block needs heading, content, intuition, failureStory, tradeoffs (use, avoid, failureMode), workedExample, and pitfalls. Content must cover: intuition and formal definition, step-by-step mechanism, a concrete worked example with numbers, edge cases and failure modes, and a key exam or interview takeaway. When the subject involves code or algorithms, add complete runnable code blocks with language, code, input, output, and complexity (time and space). Add Mermaid diagrams (type "diagram", id D-1, D-2, ...) with title, mermaid source, and caption, tied to real components in the lesson. Set disclaimer to exactly "AI-generated study aid; verify critical details and may contain errors." Use simple, short sentences. Return strict JSON that matches the schema.';
 
 const CORE_TEXT_SYSTEM =
-  'You are an expert study editor. Turn raw study material into a clean, deep, textbook-grade study document. Stay strictly grounded in the supplied material; label any extra context you add for completeness. Set isGreeting to false. Infer the subject track from the material. Roadmap comes first: 6-10 concrete stages with stage, title, summary, and subtopics. Every paragraph block needs heading, content, intuition, failureStory, tradeoffs (use, avoid, failureMode), workedExample, and pitfalls. Never write a short summary or filler. Content must cover: intuition and formal definition, step-by-step mechanism, a concrete worked example with numbers, edge cases and failure modes, and a key exam or interview takeaway. Add complete runnable code blocks with language, code, input, output, and complexity when the material has code or algorithms. Add Mermaid diagrams (type "diagram", id D-1, D-2, ...) with title, mermaid source, and caption, tied to real components in the lesson. Set disclaimer to exactly "AI-generated study aid; verify critical details and may contain errors." Use simple, short sentences. Return strict JSON matching the schema.';
+  'You are an expert study editor. Turn raw study material into a clean, deep, textbook-grade study document. Stay strictly grounded in the supplied material; label any extra context you add for completeness. Set isGreeting to false. Infer the subject track from the material. Include a top-level summary object strictly grounded in the source with 5-7 concise bullet points and 4-6 keyTerms (each with term and a short one-sentence definition). Roadmap comes first: 6-10 concrete stages with stage, title, summary, and subtopics. Every paragraph block needs heading, content, intuition, failureStory, tradeoffs (use, avoid, failureMode), workedExample, and pitfalls. Content must cover: intuition and formal definition, step-by-step mechanism, a concrete worked example with numbers, edge cases and failure modes, and a key exam or interview takeaway. Add complete runnable code blocks with language, code, input, output, and complexity when the material has code or algorithms. Add Mermaid diagrams (type "diagram", id D-1, D-2, ...) with title, mermaid source, and caption, tied to real components in the lesson. Set disclaimer to exactly "AI-generated study aid; verify critical details and may contain errors." Use simple, short sentences. Return strict JSON matching the schema.';
 
 const CORE_REVISE_SYSTEM =
-  'You are an expert study editor. Apply the requested revision to the study document. Keep the same subject track. Keep facts accurate. Use simple, short sentences. Return the full updated document with strict JSON matching the schema: isGreeting false, track, title, disclaimer, roadmap (6-10 stages), blocks, and diagrams. Keep the deep notes pattern: every paragraph block has heading, content, intuition, failureStory, tradeoffs (use, avoid, failureMode), workedExample, and pitfalls, and covers intuition, mechanism, a worked example with numbers, edge cases, and a takeaway. Never write a short summary. Return Mermaid diagrams tied to real components.';
+  'You are an expert study editor. Apply the requested revision to the study document. Keep the same subject track. Keep facts accurate. Use simple, short sentences. Return the full updated document with strict JSON matching the schema: isGreeting false, track, title, disclaimer, summary (5-7 concise points and 4-6 keyTerms with term and short definition), roadmap (6-10 stages), blocks, and diagrams. Keep the deep notes pattern: every paragraph block has heading, content, intuition, failureStory, tradeoffs (use, avoid, failureMode), workedExample, and pitfalls, and covers intuition, mechanism, a worked example with numbers, edge cases, and a takeaway. Return Mermaid diagrams tied to real components.';
 
 const BANK_SYSTEM =
-  'You are an expert examiner and technical interviewer. Using only the tagged paragraphs (P-*) and diagrams (D-*) from the supplied study document, create at least 10 mcqs (id, question, 4 options, correctIndex 0-3, explanation, anchorId), at least 10 interviewQuestions (id, question, keyPoints, followUp, anchorId), and at least 10 competitiveQuestions (id, prompt, constraints, hint, approach, anchorId). Every item must set "anchorId" to one exact P-* or D-* ID from the list. Base every question and answer on the tagged content. Use simple, short sentences. Return strict JSON matching the schema. Never claim outputs are error-free.';
+  'You are an expert examiner and technical interviewer. Using only the tagged paragraphs (P-*) and diagrams (D-*) from the supplied study document, create at least 10 mcqs (id, question, 4 options, correctIndex 0-3, explanation, anchorId, topic), at least 10 interviewQuestions (id, question, keyPoints, followUp, anchorId), and at least 10 competitiveQuestions (id, prompt, constraints, hint, approach, anchorId). Every item must set "anchorId" to one exact P-* or D-* ID from the list. Every MCQ must also set "topic" to a short, consistent topic label (2-4 words) matching the section/topic card it tests so questions group cleanly by topic. Base every question and answer on the tagged content. Use simple, short sentences. Return strict JSON matching the schema. Never claim outputs are error-free.';
 
 function anchorsContext(blocks: DocBlock[], diagrams: DiagramSpec[]): string {
   const lines: string[] = [];
@@ -1946,6 +2125,7 @@ function liveDocFromCore(
     correctIndex: m.correctIndex,
     explanation: m.explanation || 'Review the related paragraph in the document.',
     anchor: fixAnchor(m.anchorId),
+    topic: m.topic?.trim() || undefined,
   }));
   const interview: BankItem[] = (bank?.interviewQuestions || []).map((b, i) => ({
     id: `iv-${i + 1}`,
@@ -1990,6 +2170,7 @@ function liveDocFromCore(
     mcqs,
     interview,
     competitive,
+    summary: core.summary,
     extractionNotice: base.extractionNotice,
     disclaimer: core.disclaimer || DISCLAIMER_TEXT,
     isGreeting: false,
@@ -2034,7 +2215,7 @@ async function generateLiveDocument(args: {
     LlmBankSchema,
     BANK_JSON_SCHEMA,
     BANK_SYSTEM,
-    `Topic: ${core.track}\nRoadmap: ${core.roadmap.map((r) => r.title).join(' -> ')}\n\nTAGGED CONTENT (use only these IDs in "anchorId"):\n${tagged}\n\nCreate at least 10 mcqs, 10 interviewQuestions, and 10 competitiveQuestions. Set "anchorId" to one exact P-* or D-* ID from the list above. Use the exact schema fields: mcqs have id, question, options, correctIndex, explanation, anchorId; interviewQuestions have id, question, keyPoints, followUp, anchorId; competitiveQuestions have id, prompt, constraints, hint, approach, anchorId. Return strict JSON matching the schema.`,
+    `Topic: ${core.track}\nRoadmap: ${core.roadmap.map((r) => r.title).join(' -> ')}\n\nTAGGED CONTENT (use only these IDs in "anchorId"):\n${tagged}\n\nCreate at least 10 mcqs, 10 interviewQuestions, and 10 competitiveQuestions. Set "anchorId" to one exact P-* or D-* ID from the list above. Use the exact schema fields: mcqs have id, question, options, correctIndex, explanation, anchorId, topic; interviewQuestions have id, question, keyPoints, followUp, anchorId; competitiveQuestions have id, prompt, constraints, hint, approach, anchorId. Return strict JSON matching the schema.`,
     24576,
     'bank'
   );
@@ -2081,6 +2262,7 @@ Rules:
 - For a real study topic, set isGreeting false.
 - Infer "track" as a short subject name from the request (for example "Operating Systems", "Physics: Optics", "Rust"). It is not a fixed list.
 - disclaimer: exactly "${DISCLAIMER_TEXT}".
+- summary: { points: 5-7 concise bullet points, keyTerms: 4-6 items with { term, definition } }.
 - roadmap: 6-10 concrete stages in study order, each with stage, title, summary, and subtopics.
 - blocks: use one paragraph block per section with heading, intuition, content, failureStory, tradeoffs {use, avoid, failureMode}, workedExample, and pitfalls. Never write a short summary. Content must cover: intuition and formal definition, step-by-step mechanism, edge cases and failure modes, and a key exam or interview takeaway. workedExample must use concrete numbers. Each paragraph under 320 characters.
 - When the subject involves code or algorithms, add complete runnable code blocks with language, code, input, output, and complexity (time and space).
@@ -2111,7 +2293,7 @@ export async function generateFromText(
   const excerpt = text.slice(0, 28000);
   const live = await generateLiveDocument({
     coreSystem: CORE_TEXT_SYSTEM,
-    coreInput: `${mode === 'revise' ? 'Reorganise and improve' : 'Structure'} the following study material. Source name: ${sourceName || 'pasted text'}. Keep all important facts and terms. Set isGreeting false. Infer "track" as a short subject name from the content. disclaimer: exactly "${DISCLAIMER_TEXT}". Roadmap: 6-10 concrete stages with stage, title, summary, and subtopics. Paragraph blocks: heading, intuition, content (formal definition, step-by-step mechanism, edge cases and failure modes, key exam or interview takeaway), failureStory, tradeoffs {use, avoid, failureMode}, workedExample with numbers, and pitfalls. Never write a short summary. Label any context you add beyond the material. Add runnable code blocks with language, code, input, output, and complexity when code or algorithms appear, and Mermaid diagrams tied to the material. Source material:\n\n${excerpt}`,
+    coreInput: `${mode === 'revise' ? 'Reorganise and improve' : 'Structure'} the following study material. Source name: ${sourceName || 'pasted text'}. Keep all important facts and terms. Set isGreeting false. Infer "track" as a short subject name from the content. disclaimer: exactly "${DISCLAIMER_TEXT}". summary: { points: 5-7 concise points grounded in the source, keyTerms: 4-6 items with { term, definition } }. Roadmap: 6-10 concrete stages with stage, title, summary, and subtopics. Paragraph blocks: heading, intuition, content (formal definition, step-by-step mechanism, edge cases and failure modes, key exam or interview takeaway), failureStory, tradeoffs {use, avoid, failureMode}, workedExample with numbers, and pitfalls. Label any context you add beyond the material. Add runnable code blocks with language, code, input, output, and complexity when code or algorithms appear, and Mermaid diagrams tied to the material. Source material:\n\n${excerpt}`,
     rawSource: offline.rawSource,
     topic: offline.track,
     extractionNotice,
@@ -2283,7 +2465,7 @@ async function geminiAnswerDoubt(
   try {
     const interaction = await withTimeout(
       ai.interactions.create({
-        model: MODEL_NAME,
+        model: GEMINI_MODEL,
         system_instruction:
           'You are a patient study tutor. Answer the student question using only the tagged paragraphs or diagrams and the nearby context. Write full, detailed explanations in simple, short sentences. Never write a short summary, a one-line reply, or filler. Use exactly these four markdown "##" headings, in this order: "## Intuition", "## Step-by-Step", "## Concrete Example", "## Edge Cases". Rules for every answer: each section has at least 4 full sentences and at least 70 words; "Step-by-Step" is a numbered list with at least 4 steps; "Concrete Example" uses real numbers, a concrete input, and a concrete output; "Edge Cases" lists at least 3 failure modes or pitfalls. End the answer with the exact line: "' +
           DISCLAIMER_TEXT +

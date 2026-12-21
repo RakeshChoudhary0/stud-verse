@@ -430,15 +430,15 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
   const importanceStyle: Record<QuestionImportance, { label: string; cls: string }> = {
     must: {
       label: t.answersTab.importanceMust,
-      cls: 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-red-200/80 dark:border-red-900/60',
+      cls: 'bg-red-50 text-red-700 border-red-200/80',
     },
     should: {
       label: t.answersTab.importanceShould,
-      cls: 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-900/60',
+      cls: 'bg-amber-50 text-amber-700 border-amber-200/80',
     },
     good: {
       label: t.answersTab.importanceGood,
-      cls: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+      cls: 'bg-slate-100 text-slate-600 border-[#E2E8F0]',
     },
   };
 
@@ -446,18 +446,18 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
     if (cov === 'full') {
       return {
         label: t.answersTab.coverageFull,
-        cls: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-900/60',
+        cls: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
       };
     }
     if (cov === 'partly_covered') {
       return {
         label: t.answersTab.coveragePartial,
-        cls: 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-900/60',
+        cls: 'bg-amber-50 text-amber-700 border-amber-200/80',
       };
     }
     return {
       label: t.answersTab.coverageNotInText,
-      cls: 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-red-200/80 dark:border-red-900/60',
+      cls: 'bg-red-50 text-red-700 border-red-200/80',
     };
   };
 
@@ -470,19 +470,19 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
       value: 'know',
       label: t.examSprint.confKnow,
       activeClass:
-        'border-emerald-500/50 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300',
+        'border-emerald-500/50 bg-emerald-50 text-emerald-700',
     },
     {
       value: 'shaky',
       label: t.examSprint.confShaky,
       activeClass:
-        'border-amber-500/50 bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300',
+        'border-amber-500/50 bg-amber-50 text-amber-700',
     },
     {
       value: 'dont_know',
       label: t.examSprint.confDontKnow,
       activeClass:
-        'border-red-500/50 bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300',
+        'border-red-500/50 bg-red-50 text-red-700',
     },
   ];
 
@@ -496,10 +496,10 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
       {/* Header + Explanation Language */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">
+          <h1 className="text-2xl font-semibold text-[#0F172A]">
             {t.answersTab.title}
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1 text-sm text-slate-600">
             {t.answersTab.subtitle}
           </p>
         </div>
@@ -508,7 +508,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
           aria-label={t.common.explanationLang}
           value={explanationLanguage}
           onChange={(e) => onChangeLanguage(e.target.value as LanguageCode)}
-          className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 cursor-pointer self-start sm:self-auto"
+          className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-slate-800 cursor-pointer self-start sm:self-auto"
         >
           {LANGUAGE_OPTIONS.map((opt) => (
             <option key={opt.code} value={opt.code}>
@@ -520,9 +520,9 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
 
       {/* Stale-text banner */}
       {textChanged && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-300/80 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <span className="flex items-center gap-2 font-medium">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
             {t.answersTab.textChangedBanner}
           </span>
           <div className="flex items-center gap-2.5 shrink-0">
@@ -547,7 +547,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
       )}
 
       {/* Mode Toggle */}
-      <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+      <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-200/70 border border-[#E2E8F0]">
         {(
           [
             { id: 'auto', label: t.answersTab.modeAuto },
@@ -558,11 +558,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
             key={m.id}
             type="button"
             onClick={() => commit({ mode: m.id })}
-            className={`px-3.5 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-              data.mode === m.id
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-50 shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-            }`}
+            className={`px-3.5 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${ data.mode === m.id ? 'bg-white text-[#0F172A] shadow-sm' : 'text-slate-600 hover:text-slate-900' }`}
           >
             {m.label}
           </button>
@@ -571,11 +567,11 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
 
       {/* MODE 1: AUTO PICK IMPORTANT QUESTIONS */}
       {data.mode === 'auto' && (
-        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-5">
+        <section className="rounded-xl border border-[#E2E8F0] bg-white p-5 sm:p-6 space-y-5">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
               <label className="block space-y-1">
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-medium text-slate-500">
                   {t.answersTab.numQuestions}
                 </span>
                 <select
@@ -583,7 +579,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                   onChange={(e) =>
                     commit({ questionCount: Number(e.target.value) as 5 | 8 | 10 | 15 })
                   }
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 cursor-pointer"
+                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] px-3 py-2 text-sm text-[#0F172A] cursor-pointer"
                 >
                   {[5, 8, 10, 15].map((n) => (
                     <option key={n} value={n}>
@@ -594,13 +590,13 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
               </label>
 
               <label className="block space-y-1">
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-medium text-slate-500">
                   {t.answersTab.styleLabel}
                 </span>
                 <select
                   value={data.style}
                   onChange={(e) => commit({ style: e.target.value as AnswerStyle })}
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 cursor-pointer"
+                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] px-3 py-2 text-sm text-[#0F172A] cursor-pointer"
                 >
                   <option value="exam">{t.answersTab.styleExam}</option>
                   <option value="simple">{t.answersTab.styleSimple}</option>
@@ -608,7 +604,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
               </label>
 
               <label className="block space-y-1">
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-medium text-slate-500">
                   {t.answersTab.marksLabel}
                 </span>
                 <select
@@ -622,7 +618,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                       marksMode: e.target.value as SessionAnswersData['marksMode'],
                     })
                   }
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 cursor-pointer"
+                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] px-3 py-2 text-sm text-[#0F172A] cursor-pointer"
                 >
                   <option value="auto">{t.answersTab.marksAuto}</option>
                   <option value="2">2 marks</option>
@@ -636,7 +632,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
               type="button"
               disabled={finding || isGeneratingBatch}
               onClick={handleFindQuestions}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg bg-[#00BFFF] text-[#0F172A] hover:bg-[#00a6e0] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               {finding && <Loader2 className="h-4 w-4 animate-spin" />}
               {finding ? t.answersTab.finding : t.answersTab.findBtn}
@@ -644,7 +640,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
           </div>
 
           {findError && (
-            <div className="flex items-start justify-between gap-3 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 p-3 text-sm text-red-700 dark:text-red-300">
+            <div className="flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               <span className="flex items-start gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 {findError}
@@ -661,15 +657,15 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
 
           {/* Review / Edit list shown immediately */}
           {data.questions.length > 0 && (
-            <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+            <div className="space-y-4 pt-4 border-t border-slate-100">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500">
                   {t.answersTab.disclaimerLabel}
                 </p>
                 <button
                   type="button"
                   onClick={handleAddOwnQuestion}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E2E8F0] text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   {t.answersTab.addOwnQuestion}
@@ -683,7 +679,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                   return (
                     <div
                       key={q.id}
-                      className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3.5 space-y-2"
+                      className="rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] p-3.5 space-y-2"
                     >
                       <div className="flex items-start gap-3">
                         <input
@@ -693,7 +689,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                             handleUpdateQuestion(q.id, { selected: e.target.checked })
                           }
                           aria-label={`Select question ${q.question}`}
-                          className="mt-2 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                          className="mt-2 h-4 w-4 rounded border-[#E2E8F0] text-[#0369a1] focus:ring-[#87CEFA]/50 cursor-pointer shrink-0"
                         />
 
                         <div className="flex-1 min-w-0 space-y-2">
@@ -704,9 +700,9 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                               handleUpdateQuestion(q.id, { question: e.target.value })
                             }
                             placeholder="Write your question..."
-                            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                            className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#87CEFA]/50"
                           />
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                             <span className={`px-2 py-0.5 rounded border font-medium ${imp.cls}`}>
                               {imp.label}
                             </span>
@@ -719,15 +715,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                             )}
                             {entry?.status && entry.status !== 'idle' && (
                               <span
-                                className={`ml-auto font-medium ${
-                                  entry.status === 'done'
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : entry.status === 'writing'
-                                    ? 'text-blue-600 dark:text-blue-400'
-                                    : entry.status === 'failed'
-                                    ? 'text-red-600 dark:text-red-400'
-                                    : 'text-slate-500 dark:text-slate-400'
-                                }`}
+                                className={`ml-auto font-medium ${ entry.status === 'done' ? 'text-emerald-600' : entry.status === 'writing' ? 'text-[#0369a1]' : entry.status === 'failed' ? 'text-red-600' : 'text-slate-500' }`}
                               >
                                 {entry.status === 'waiting'
                                   ? t.answersTab.statusWaiting
@@ -756,13 +744,13 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                                 marks: Math.max(1, Math.min(10, Number(e.target.value) || 2)),
                               })
                             }
-                            className="w-16 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs font-mono tabular-nums text-center text-slate-900 dark:text-slate-100"
+                            className="w-16 rounded-lg border border-[#E2E8F0] bg-white px-2 py-1.5 text-xs font-mono tabular-nums text-center text-[#0F172A]"
                           />
                           <button
                             type="button"
                             onClick={() => handleDeleteQuestion(q.id)}
                             aria-label="Delete question"
-                            className="rounded-lg p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                            className="rounded-lg p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -774,14 +762,14 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                <span className="text-xs text-slate-500 tabular-nums">
                   {selectedCount} selected
                 </span>
                 <button
                   type="button"
                   disabled={isGeneratingBatch || selectedCount === 0}
                   onClick={handleGenerateSelected}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg bg-[#00BFFF] text-[#0F172A] hover:bg-[#00a6e0] disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   {isGeneratingBatch && <Loader2 className="h-4 w-4 animate-spin" />}
                   {t.answersTab.generateSelected}
@@ -794,21 +782,17 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
 
       {/* MODE 2: MY QUESTIONS */}
       {data.mode === 'custom' && (
-        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4">
+        <section className="rounded-xl border border-[#E2E8F0] bg-white p-5 sm:p-6 space-y-4">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="custom-questions-input"
-                className="text-sm font-medium text-slate-900 dark:text-slate-100"
+                className="text-sm font-medium text-[#0F172A]"
               >
                 {t.answersTab.modeCustom}
               </label>
               <span
-                className={`text-xs font-mono tabular-nums ${
-                  customLineCount > MAX_CUSTOM_QUESTIONS
-                    ? 'text-red-600 dark:text-red-400 font-semibold'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
+                className={`text-xs font-mono tabular-nums ${ customLineCount > MAX_CUSTOM_QUESTIONS ? 'text-red-600 font-semibold' : 'text-slate-500' }`}
               >
                 {customLineCount}/{MAX_CUSTOM_QUESTIONS}
               </span>
@@ -822,14 +806,14 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                 if (customError) setCustomError(null);
               }}
               placeholder={t.answersTab.customPlaceholder}
-              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 resize-y"
+              className="w-full rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] px-3.5 py-2.5 text-sm leading-relaxed text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#87CEFA]/50 resize-y"
             />
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 max-w-md">
               <label className="block space-y-1">
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-medium text-slate-500">
                   {t.answersTab.marksLabel}
                 </span>
                 <select
@@ -839,7 +823,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                       marksMode: e.target.value as SessionAnswersData['marksMode'],
                     })
                   }
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 cursor-pointer"
+                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] px-3 py-2 text-sm text-[#0F172A] cursor-pointer"
                 >
                   <option value="auto">{t.answersTab.marksAutoDetect}</option>
                   <option value="1">1 mark</option>
@@ -852,13 +836,13 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
               </label>
 
               <label className="block space-y-1">
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-medium text-slate-500">
                   {t.answersTab.styleLabel}
                 </span>
                 <select
                   value={data.style}
                   onChange={(e) => commit({ style: e.target.value as AnswerStyle })}
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 cursor-pointer"
+                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] px-3 py-2 text-sm text-[#0F172A] cursor-pointer"
                 >
                   <option value="exam">{t.answersTab.styleExam}</option>
                   <option value="simple">{t.answersTab.styleSimple}</option>
@@ -870,7 +854,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
               type="button"
               disabled={isGeneratingBatch}
               onClick={handleGenerateCustom}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg bg-[#00BFFF] text-[#0F172A] hover:bg-[#00a6e0] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
             >
               {isGeneratingBatch && <Loader2 className="h-4 w-4 animate-spin" />}
               {t.answersTab.generateCustom}
@@ -878,7 +862,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
           </div>
 
           {customError && (
-            <p className="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400">
+            <p className="flex items-center gap-1.5 text-xs text-red-600">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
               {customError}
             </p>
@@ -888,21 +872,21 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
 
       {/* Progress Bar (2 at a time) */}
       {totalTracked > 0 && (isGeneratingBatch || completedCount < totalTracked || failedCount > 0) && (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2.5">
+        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 space-y-2.5">
           <div className="flex items-center justify-between text-xs font-medium">
-            <span className="text-slate-700 dark:text-slate-200 tabular-nums">
+            <span className="text-slate-700 tabular-nums">
               {t.answersTab.progressLabel
                 .replace('{done}', String(doneCount))
                 .replace('{total}', String(totalTracked))}
               {failedCount > 0 ? ` · ${failedCount} failed` : ''}
             </span>
-            <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            <span className="font-mono tabular-nums text-slate-500">
               {progressPct}%
             </span>
           </div>
-          <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+          <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
             <div
-              className="h-full rounded-full bg-blue-600 transition-all duration-300"
+              className="h-full rounded-full bg-[#40E0D0] transition-all duration-300"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -915,7 +899,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
           <button
             type="button"
             onClick={() => onOpenInReader(answeredQuestions[0].id, { studyAll: true })}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-lg bg-[#00BFFF] text-[#0F172A] hover:bg-[#00a6e0] transition-colors cursor-pointer whitespace-nowrap"
           >
             <BookOpen className="h-3.5 w-3.5" />
             {t.answersTab.studyAllBtn}
@@ -925,7 +909,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
             <button
               type="button"
               onClick={handleCopyAll}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
             >
               {copiedAll ? (
                 <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -937,7 +921,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
             <button
               type="button"
               onClick={handleDownloadTxt}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
             >
               <Download className="h-3.5 w-3.5" />
               {t.answersTab.downloadTxt}
@@ -959,12 +943,12 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
           return (
             <article
               key={`result-${item.id}`}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-4"
+              className="rounded-xl border border-[#E2E8F0] bg-white p-5 sm:p-6 space-y-4"
             >
               {/* Card Header: badges + question */}
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200">
+                  <span className="px-2 py-0.5 rounded border border-[#E2E8F0] bg-[#F7FAFC] font-mono tabular-nums font-semibold text-slate-800">
                     {item.marks} marks
                   </span>
                   {data.mode === 'auto' && (
@@ -977,10 +961,10 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                       {cov.label}
                     </span>
                   )}
-                  <span className="text-slate-500 dark:text-slate-400">{item.topic}</span>
+                  <span className="text-slate-500">{item.topic}</span>
                 </div>
 
-                <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-50 leading-snug">
+                <h2 className="text-base sm:text-lg font-semibold text-[#0F172A] leading-snug">
                   {item.question}
                 </h2>
                 {(() => {
@@ -991,7 +975,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                   const trail = formatScoreTrail(attemptsMap[practiceKey] ?? []);
                   if (!trail) return null;
                   return (
-                    <p className="text-[11px] font-mono tabular-nums text-blue-700 dark:text-blue-400">
+                    <p className="text-[11px] font-mono tabular-nums text-[#0369a1]">
                       Practice: {trail}
                     </p>
                   );
@@ -1000,9 +984,9 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
 
               {/* Writing / Waiting state */}
               {(entry.status === 'waiting' || entry.status === 'writing') && (
-                <div className="flex items-center gap-2.5 text-sm text-slate-500 dark:text-slate-400 py-3">
+                <div className="flex items-center gap-2.5 text-sm text-slate-500 py-3">
                   <Loader2
-                    className={`h-4 w-4 ${entry.status === 'writing' ? 'animate-spin text-blue-600' : ''}`}
+                    className={`h-4 w-4 ${entry.status === 'writing' ? 'animate-spin text-[#0369a1]' : ''}`}
                   />
                   <span>
                     {entry.status === 'waiting'
@@ -1014,7 +998,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
 
               {/* Failed state with Retry */}
               {entry.status === 'failed' && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 p-3.5 text-sm text-red-700 dark:text-red-300">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3.5 text-sm text-red-700">
                   <span className="flex items-center gap-2">
                     <AlertCircle className="h-4 w-4 shrink-0" />
                     {entry.error || 'Could not generate this answer.'}
@@ -1034,21 +1018,21 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
               {answer && entry.status === 'done' && (
                 <>
                   {answer.coverage === 'not_in_notes' ? (
-                    <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 space-y-1.5">
-                      <p className="flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200">
-                        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 space-y-1.5">
+                      <p className="flex items-center gap-2 text-sm font-semibold text-amber-900">
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
                         {t.answersTab.notInTextWarning}
                       </p>
                       {answer.missingParts.length > 0 && (
-                        <p className="text-xs text-amber-800 dark:text-amber-300 pl-6">
+                        <p className="text-xs text-amber-800 pl-6">
                           {t.answersTab.missingLabel}: {answer.missingParts.join(' · ')}
                         </p>
                       )}
                     </div>
                   ) : (
-                    <div className="space-y-4 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                    <div className="space-y-4 text-sm text-slate-700 leading-relaxed">
                       {answer.coverage === 'partly_covered' && answer.missingParts.length > 0 && (
-                        <div className="rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+                        <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
                           <strong className="font-semibold">{t.answersTab.missingLabel}:</strong>{' '}
                           {answer.missingParts.join(' · ')}
                         </div>
@@ -1056,7 +1040,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
 
                       {answer.intro && (
                         <div className="space-y-1.5">
-                          <p className="text-[15px] leading-[1.75] text-slate-800 dark:text-slate-200">
+                          <p className="text-[15px] leading-[1.75] text-slate-800">
                             {answer.intro}
                           </p>
                           {answer.sourceQuote && (
@@ -1066,7 +1050,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                                 onOpenInReader(item.id, { quote: answer.sourceQuote })
                               }
                               title={t.answersTab.sourceQuoteHint}
-                              className="flex items-start gap-1.5 text-left text-xs italic text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 pl-3 border-l-2 border-slate-200 dark:border-slate-700 hover:border-blue-400 transition-colors cursor-pointer"
+                              className="flex items-start gap-1.5 text-left text-xs italic text-slate-500 hover:text-[#0F172A] pl-3 border-l-2 border-[#E2E8F0] hover:border-[#87CEFA] transition-colors cursor-pointer"
                             >
                               <Quote className="h-3 w-3 shrink-0 mt-0.5" />
                               <span>“{answer.sourceQuote}”</span>
@@ -1078,10 +1062,10 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                       {answer.sections.map((sec, sIdx) => (
                         <div
                           key={sIdx}
-                          className="space-y-1.5 pt-3 border-t border-slate-100 dark:border-slate-800"
+                          className="space-y-1.5 pt-3 border-t border-slate-100"
                         >
                           {sec.heading && (
-                            <h3 className="font-semibold text-slate-900 dark:text-slate-100">
+                            <h3 className="font-semibold text-[#0F172A]">
                               {sec.heading}
                             </h3>
                           )}
@@ -1100,7 +1084,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                                 onOpenInReader(item.id, { quote: sec.sourceQuote })
                               }
                               title={t.answersTab.sourceQuoteHint}
-                              className="flex items-start gap-1.5 text-left text-xs italic text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 pl-3 border-l-2 border-slate-200 dark:border-slate-700 hover:border-blue-400 transition-colors cursor-pointer"
+                              className="flex items-start gap-1.5 text-left text-xs italic text-slate-500 hover:text-[#0F172A] pl-3 border-l-2 border-[#E2E8F0] hover:border-[#87CEFA] transition-colors cursor-pointer"
                             >
                               <Quote className="h-3 w-3 shrink-0 mt-0.5" />
                               <span>“{sec.sourceQuote}”</span>
@@ -1110,27 +1094,27 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                       ))}
 
                       {answer.diagramText && (
-                        <pre className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3.5 text-xs font-mono overflow-x-auto whitespace-pre-wrap">
+                        <pre className="rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] p-3.5 text-xs font-mono overflow-x-auto whitespace-pre-wrap">
                           {answer.diagramText}
                         </pre>
                       )}
 
                       {answer.table && answer.table.headers.length > 0 && (
-                        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                        <div className="overflow-x-auto rounded-lg border border-[#E2E8F0]">
                           <table className="w-full text-left border-collapse text-xs">
-                            <thead className="bg-slate-50 dark:bg-slate-950/70">
+                            <thead className="bg-[#F7FAFC]">
                               <tr>
                                 {answer.table.headers.map((h, i) => (
                                   <th
                                     key={i}
-                                    className="px-3 py-2 font-semibold border-b border-slate-200 dark:border-slate-700"
+                                    className="px-3 py-2 font-semibold border-b border-[#E2E8F0]"
                                   >
                                     {h}
                                   </th>
                                 ))}
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            <tbody className="divide-y divide-[#E2E8F0]">
                               {answer.table.rows.map((row, rIdx) => (
                                 <tr key={rIdx}>
                                   {row.map((cell, cIdx) => (
@@ -1146,8 +1130,8 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                       )}
 
                       {answer.example && (
-                        <p className="rounded-lg bg-blue-50/50 dark:bg-blue-950/25 border border-blue-100 dark:border-blue-900/50 p-3 text-xs sm:text-sm">
-                          <strong className="text-blue-700 dark:text-blue-300">
+                        <p className="rounded-lg bg-[#87CEFA]/20 border border-[#87CEFA] p-3 text-xs sm:text-sm">
+                          <strong className="text-[#0369a1]">
                             {t.examSprint.exampleLabel}:{' '}
                           </strong>
                           {answer.example}
@@ -1156,7 +1140,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
 
                       {answer.conclusion && (
                         <p>
-                          <strong className="text-slate-900 dark:text-slate-100">
+                          <strong className="text-[#0F172A]">
                             {t.examSprint.conclusionLabel}:{' '}
                           </strong>
                           {answer.conclusion}
@@ -1166,7 +1150,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                   )}
 
                   {/* Card Actions */}
-                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
@@ -1188,7 +1172,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                             currentConfidence: entry.confidence,
                           })
                         }
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#00BFFF] text-[#0F172A] hover:bg-[#00a6e0] cursor-pointer whitespace-nowrap"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                         Write it yourself
@@ -1198,7 +1182,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenInReader(item.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/70 cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#87CEFA] bg-[#87CEFA]/20 text-[#0369a1] hover:bg-[#87CEFA]/25 cursor-pointer whitespace-nowrap"
                         >
                           <BookOpen className="h-3.5 w-3.5" />
                           {t.answersTab.openInReader}
@@ -1208,7 +1192,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleCopyOne(item, answer)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E2E8F0] text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
                       >
                         {copiedId === item.id ? (
                           <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -1222,7 +1206,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                         type="button"
                         disabled={isGeneratingBatch}
                         onClick={() => handleRetryOrRegenerate(item)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E2E8F0] text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
                         {t.common.regenerate}
@@ -1237,7 +1221,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                             confidence: entry.confidence,
                           })
                         }
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E2E8F0] text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
                       >
                         {savedNoticeId === item.id ? (
                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
@@ -1259,11 +1243,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                             key={opt.value}
                             type="button"
                             onClick={() => handleSetConfidence(item.id, opt.value)}
-                            className={`px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
-                              active
-                                ? opt.activeClass
-                                : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                            }`}
+                            className={`px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${ active ? opt.activeClass : 'border-[#E2E8F0] text-slate-600 hover:bg-slate-100' }`}
                           >
                             {opt.label}
                           </button>
@@ -1281,29 +1261,29 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
       {/* Save to a Plan Modal */}
       {savingTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#F7FAFC] backdrop-blur-[2px] p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setSavingTarget(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl space-y-4"
+            className="w-full max-w-md rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-xl space-y-4"
           >
             <div className="flex items-start justify-between gap-4">
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+              <h3 className="text-lg font-semibold text-[#0F172A]">
                 {t.answersTab.saveToPlan}
               </h3>
               <button
                 type="button"
                 onClick={() => setSavingTarget(null)}
                 aria-label={t.common.close}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+            <p className="text-xs text-slate-600 line-clamp-2">
               {savingTarget.item.question}
             </p>
             <div className="space-y-2 max-h-60 overflow-y-auto">
@@ -1326,12 +1306,12 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                       2200
                     );
                   }}
-                  className="w-full text-left rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-400 hover:bg-blue-50/40 dark:hover:bg-blue-950/30 px-3.5 py-2.5 transition-colors cursor-pointer"
+                  className="w-full text-left rounded-lg border border-[#E2E8F0] hover:border-[#87CEFA] hover:bg-[#87CEFA]/25 px-3.5 py-2.5 transition-colors cursor-pointer"
                 >
-                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                  <p className="text-sm font-medium text-[#0F172A]">
                     {plan.subjectName.trim() || t.myPlans.untitled}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500">
                     {plan.examDate || 'No date set'} ·{' '}
                     {plan.questions?.clusters.length ?? 0} questions
                   </p>
@@ -1355,7 +1335,7 @@ export const AnswersView: React.FC<AnswersViewProps> = ({
                     2200
                   );
                 }}
-                className="w-full flex items-center gap-2 rounded-lg border border-dashed border-blue-300 dark:border-blue-800 px-3.5 py-2.5 text-sm font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-50/60 dark:hover:bg-blue-950/30 cursor-pointer"
+                className="w-full flex items-center gap-2 rounded-lg border border-dashed border-[#87CEFA] px-3.5 py-2.5 text-sm font-medium text-[#0369a1] hover:bg-[#87CEFA]/25 cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 Create new exam plan from this session

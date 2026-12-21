@@ -21,8 +21,7 @@ import type {
   PracticeImagePayload,
   StudyTopicItem,
 } from '../src/types/study.js';
-
-const MODEL_NAME = process.env.GEMINI_MODEL?.trim() || 'gemini-helium';
+import { GEMINI_MODEL } from './model.js';
 
 const LANGUAGE_LABELS: Record<LanguageCode, string> = {
   en: 'English',
@@ -91,7 +90,7 @@ async function runStructuredInteraction<T>(opts: {
           : `${opts.prompt}\n\nIMPORTANT: Your previous response did not satisfy the required JSON structure. Return strictly valid JSON matching the schema with all required fields populated.`;
 
       const interaction = await ai.interactions.create({
-        model: MODEL_NAME,
+        model: GEMINI_MODEL,
         system_instruction: opts.systemInstruction,
         input: promptWithRepair,
         store: false,
@@ -1414,7 +1413,7 @@ export async function extractHandwrittenText(input: {
 
   try {
     const interaction = await ai.interactions.create({
-      model: MODEL_NAME,
+      model: GEMINI_MODEL,
       system_instruction:
         'You are an accurate handwriting transcription engine for student exam answers. Output only the literal transcribed text.',
       input: [
@@ -1652,4 +1651,158 @@ export async function extractTopicsFromText(
     };
   });
 }
+
+// 11. Exam Chat Composer Helpers (Auto classification, Grounded Doubt Reply, Suggested Prompts)
+
+const ClassifyExamInputSchema = z.object({
+  mode: z.enum(['question', 'doubt']),
+  reason: z.string().min(1),
+});
+
+export async function classifyExamInput(
+  text: string,
+  language: LanguageCode
+): Promise<{ mode: 'question' | 'doubt'; reason: string }> {
+  const result = await runStructuredInteraction({
+    systemInstruction: `You classify student messages in an exam prep chat into exactly one of two modes:
+- "question": an exam-style prompt expecting a structured marks-based answer (e.g., "Define...", "Explain...", "Differentiate X and Y", "Write a short note on...", "List advantages of...", "Compare...", "State and prove...").
+- "doubt": a conversational follow-up, confusion, clarification, "why/how does this work?", "I didn't get...", "explain simply...", or quick factual check.
+Return mode ("question" | "doubt") and a very short reason (<= 10 words) in ${LANGUAGE_LABELS[language]}.`,
+    prompt: `Classify this student input:\n"${text.trim()}"`,
+    schema: {
+      type: 'object',
+      properties: {
+        mode: { type: 'string', enum: ['question', 'doubt'] },
+        reason: { type: 'string' },
+      },
+      required: ['mode', 'reason'],
+    },
+    validator: ClassifyExamInputSchema,
+    maxAttempts: 1,
+  });
+
+  return {
+    mode: result.mode,
+    reason: result.reason.trim().slice(0, 120),
+  };
+}
+
+const ExamDoubtReplySchema = z.object({
+  answer: z.string().min(1),
+  groundedInSource: z.boolean(),
+  sources: z.array(
+    z.object({
+      quote: z.string().min(1),
+      lineRef: z.string().min(1),
+    })
+  ),
+});
+
+function addLineNumbersForPrompt(raw: string): string {
+  const lines = raw.split(/\r?\n/);
+  const maxLines = 400;
+  return lines
+    .slice(0, maxLines)
+    .map((line, i) => `[L${i + 1}] ${line}`)
+    .join('\n')
+    .slice(0, 55000);
+}
+
+export async function answerExamDoubt(input: {
+  question: string;
+  notes: string;
+  language: LanguageCode;
+  style?: 'exam' | 'simple';
+  thread?: Array<{ role: 'user' | 'assistant'; text: string }>;
+}): Promise<{
+  answer: string;
+  groundedInSource: boolean;
+  sources: Array<{ quote: string; lineRef: string }>;
+  language: LanguageCode;
+}> {
+  const style = input.style ?? 'exam';
+  const numberedNotes = addLineNumbersForPrompt(input.notes);
+  const toneGuide =
+    style === 'simple'
+      ? 'Use plain, everyday, friendly language and short sentences.'
+      : 'Use concise, accurate academic exam terminology while staying brief and clear.';
+
+  const threadText = (input.thread ?? [])
+    .slice(-6)
+    .map((m) => `${m.role === 'user' ? 'Student' : 'Tutor'}: ${m.text}`)
+    .join('\n');
+
+  const result = await runStructuredInteraction({
+    systemInstruction: `You are STUDYVERSE Exam Doubt Tutor. Answer the student's doubt briefly (3-6 sentences or 3-5 short bullets) strictly grounded in the numbered study notes. ${toneGuide} If the notes do NOT cover the doubt, set groundedInSource to false and clearly say the attached notes do not cover it (do NOT invent facts outside the notes). When grounded, return 1-3 short exact quotes copied verbatim from the notes (without the [L#] prefix) paired with their lineRef (e.g. "Line 14" or "Lines 14-15") in sources. ${languageInstruction(input.language)}`,
+    prompt: [
+      threadText ? `RECENT CONVERSATION:\n${threadText}\n` : '',
+      `STUDENT DOUBT: ${input.question.trim()}`,
+      `\nNUMBERED STUDY NOTES:\n${numberedNotes}`,
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    schema: {
+      type: 'object',
+      properties: {
+        answer: { type: 'string' },
+        groundedInSource: { type: 'boolean' },
+        sources: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              quote: { type: 'string' },
+              lineRef: { type: 'string' },
+            },
+            required: ['quote', 'lineRef'],
+          },
+        },
+      },
+      required: ['answer', 'groundedInSource', 'sources'],
+    },
+    validator: ExamDoubtReplySchema,
+  });
+
+  return {
+    answer: result.answer.trim(),
+    groundedInSource: result.groundedInSource,
+    sources: result.sources
+      .slice(0, 4)
+      .map((s) => ({
+        quote: s.quote.replace(/^\[L\d+\]\s*/, '').trim().slice(0, 220),
+        lineRef: s.lineRef.trim().slice(0, 40),
+      }))
+      .filter((s) => s.quote.length > 0),
+    language: input.language,
+  };
+}
+
+const ExamSuggestionsSchema = z.object({
+  prompts: z.array(z.string().min(4)).min(1).max(4),
+});
+
+export async function generateExamSuggestions(
+  notes: string,
+  language: LanguageCode
+): Promise<string[]> {
+  const result = await runStructuredInteraction({
+    systemInstruction: `You suggest up to 4 short, high-yield exam study prompts based STRICTLY on the supplied notes. Mix exam questions (e.g. "Differentiate TCP and UDP", "Write short note on firewall") and quick doubts (e.g. "Why is handshake needed?"). Keep each prompt under 60 characters and strictly in ${LANGUAGE_LABELS[language]}.`,
+    prompt: `Generate exactly 4 concise suggested prompts from these notes:\n\n${notes.slice(0, 12000)}`,
+    schema: {
+      type: 'object',
+      properties: {
+        prompts: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['prompts'],
+    },
+    validator: ExamSuggestionsSchema,
+    maxAttempts: 1,
+  });
+
+  return result.prompts
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 4 && p.length <= 100)
+    .slice(0, 4);
+}
+
 
