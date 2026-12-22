@@ -28,8 +28,56 @@ import {
   listWorkspaceSessions,
   upsertWorkspaceSessionRecord,
 } from './supabase.js';
+import {
+  ContinuationChatSchema,
+  DoubtRequestSchema,
+  NodeLessonRequestSchema,
+  RoadmapRequestSchema,
+} from '../src/schemas/learning.js';
+import {
+  applyNodeTransition,
+  findRoadmapNode,
+  flattenRoadmap,
+  normalizeRoadmapStatuses,
+} from '../src/lib/curriculum.js';
+import {
+  buildContextualGreeting,
+  extractTimeframe,
+  generateDoubtAnswer,
+  generateExamSprint,
+  generateNodeLesson,
+  generateRoadmap,
+  isStudyContinuePrompt,
+  parseWeekNavigation,
+} from './curriculum.js';
+import { isGreetingInput } from './workspace.js';
 
 const MAX_SOURCE_CHARS = 120000;
+
+/** Fill the new learning-flow fields on sessions loaded from older stores. */
+function ensureSessionShape(session: WorkspaceSession): WorkspaceSession {
+  if (!Array.isArray(session.versions)) session.versions = [];
+  if (!Array.isArray(session.doubts)) session.doubts = [];
+  if (!Array.isArray(session.attempts)) session.attempts = [];
+  if (!session.nodeLessons) session.nodeLessons = {};
+  if (!Array.isArray(session.chatMessages)) session.chatMessages = [];
+  if (!Array.isArray(session.doubtThreads)) session.doubtThreads = [];
+  if (session.roadmap) session.roadmap = normalizeRoadmapStatuses(session.roadmap);
+  return session;
+}
+
+/** Detect a learning-goal or roadmap request, with or without a timeframe. */
+function looksLikeRoadmapRequest(text: string): boolean {
+  const t = text.trim();
+  if (
+    /^(?:i want to learn|i wanna learn|i'd like to learn|i would like to learn|help me learn|teach me|learn|study|prepare for|roadmap for|create (?:a |my )?roadmap|build (?:a |my )?roadmap)\b/i.test(
+      t
+    )
+  ) {
+    return true;
+  }
+  return /\broadmap\b/i.test(t) && /\b(?:for|to learn|learn|study)\b/i.test(t);
+}
 const WorkspaceSourceTypeSchema = z.enum(['prompt', 'pdf', 'pptx', 'txt', 'docx', 'paste']);
 
 const workspaceSessions = new Map<string, WorkspaceSession>();
@@ -41,11 +89,11 @@ function hydrateFromFile(): void {
   const saved = loadWorkspaceSessionsFromFile();
   for (const s of saved) {
     if (s && typeof s.id === 'string' && typeof s.anonymousSessionId === 'string') {
-      workspaceSessions.set(s.id, s);
+      workspaceSessions.set(s.id, ensureSessionShape(s));
     }
   }
   if (saved.length > 0) {
-    console.log(`[Learning Curve] Loaded ${saved.length} workspace session(s) from data/workspace-sessions.json`);
+    console.log(`[Studyverse] Loaded ${saved.length} workspace session(s) from data/workspace-sessions.json`);
   }
 }
 
@@ -57,7 +105,7 @@ async function persistSession(session: WorkspaceSession): Promise<void> {
       await upsertWorkspaceSessionRecord(session.anonymousSessionId, session);
     } catch (err) {
       console.warn(
-        '[Learning Curve] Supabase workspace session save failed; kept in data/workspace-sessions.json:',
+        '[Studyverse] Supabase workspace session save failed; kept in data/workspace-sessions.json:',
         (err as Error)?.message || err
       );
     }
@@ -72,7 +120,7 @@ async function removeSession(anonId: string, id: string): Promise<void> {
       await deleteWorkspaceSessionRecord(anonId, id);
     } catch (err) {
       console.warn(
-        '[Learning Curve] Supabase workspace session delete failed; removed locally:',
+        '[Studyverse] Supabase workspace session delete failed; removed locally:',
         (err as Error)?.message || err
       );
     }
@@ -82,19 +130,20 @@ async function removeSession(anonId: string, id: string): Promise<void> {
 async function findOwnedSessionAsync(sessionId: string, anonId: string): Promise<WorkspaceSession | null> {
   const local = workspaceSessions.get(sessionId);
   if (local) {
-    return local.anonymousSessionId === anonId ? local : null;
+    return local.anonymousSessionId === anonId ? ensureSessionShape(local) : null;
   }
   if (isSupabaseConfigured()) {
     try {
       const remote = await getWorkspaceSessionRecord(anonId, sessionId);
       if (remote) {
-        workspaceSessions.set(remote.id, remote);
-        upsertWorkspaceSessionInFile(remote);
-        return remote;
+        const shaped = ensureSessionShape(remote);
+        workspaceSessions.set(shaped.id, shaped);
+        upsertWorkspaceSessionInFile(shaped);
+        return shaped;
       }
     } catch (err) {
       console.warn(
-        '[Learning Curve] Supabase workspace session lookup failed:',
+        '[Studyverse] Supabase workspace session lookup failed:',
         (err as Error)?.message || err
       );
     }
@@ -199,7 +248,7 @@ export function registerWorkspaceRoutes(
           }
         } catch (err) {
           console.warn(
-            '[Learning Curve] Supabase workspace list failed; using local store:',
+            '[Studyverse] Supabase workspace list failed; using local store:',
             (err as Error)?.message || err
           );
         }
@@ -239,7 +288,7 @@ export function registerWorkspaceRoutes(
           : prompt
           ? `${prompt.slice(0, 67).trim()}...`
           : parsed.data.sourceName?.replace(/\.[a-z0-9]+$/i, '') || 'New Study Session';
-      const session: WorkspaceSession = {
+      const session: WorkspaceSession = ensureSessionShape({
         id: `ws_${randomUUID()}`,
         anonymousSessionId: anonId,
         title: fallbackTitle || 'New Study Session',
@@ -251,9 +300,16 @@ export function registerWorkspaceRoutes(
         versions: [],
         doubts: [],
         attempts: [],
+        mode: 'learning',
+        roadmap: null,
+        nodeLessons: {},
+        activeNodeId: null,
+        chatMessages: [],
+        doubtThreads: [],
+        examSprint: null,
         createdAt: now,
         updatedAt: now,
-      };
+      });
       await persistSession(session);
       res.status(201).json({ session, summary: toSummary(session) });
     } catch (err) {
@@ -332,6 +388,17 @@ export function registerWorkspaceRoutes(
         session.prompt = prompt;
         session.sourceType = 'prompt';
         createdVersion = makeVersion(session, generated, kind);
+        // Every real learning goal gets a roadmap. No timeframe means 3 months (12 weeks).
+        if (!generated.isGreeting && prompt.length >= 3 && !session.roadmap) {
+          try {
+            session.roadmap = await generateRoadmap(prompt, extractTimeframe(prompt), session.mode ?? 'learning');
+            session.activeNodeId = null;
+            session.nodeLessons = {};
+            session.examSprint = null;
+          } catch (err) {
+            console.warn('[Studyverse] Roadmap build failed during ingest:', (err as Error)?.message || err);
+          }
+        }
       } else {
         return res.status(400).json({
           error: 'Add a study prompt or upload readable material (at least 30 characters).',
@@ -524,4 +591,380 @@ export function registerWorkspaceRoutes(
       handleError(res, err);
     }
   });
+
+  // -------------------------------------------------------------------------
+  // Aligned learning flow: shared roadmap, node lessons, chat, doubt solver,
+  // exam sprint. Learning and Exam paths use the same roadmap node IDs.
+  // -------------------------------------------------------------------------
+
+  app.post('/api/sessions/:id/roadmap', async (req: Request, res: Response) => {
+    try {
+      const anonId = getAnonId(req, res);
+      if (!anonId) return;
+      const session = await findOwnedSessionAsync(String(req.params.id), anonId);
+      if (!session) return res.status(404).json({ error: 'Session not found. It may have been deleted.' });
+      const parsed = RoadmapRequestSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid roadmap request.' });
+      }
+      const { prompt, mode } = parsed.data;
+      const timeframe = parsed.data.timeframe?.trim() || extractTimeframe(prompt);
+      if (isGreetingInput(prompt)) {
+        return res.status(400).json({
+          error: 'Type a topic and a timeframe, for example "I want to learn System Design in 1 month".',
+        });
+      }
+      session.mode = mode;
+      if (!session.roadmap) {
+        // First roadmap for this session. Later mode switches keep the same node IDs.
+        session.roadmap = await generateRoadmap(prompt, timeframe, mode);
+        session.nodeLessons = {};
+        session.activeNodeId = null;
+        session.examSprint = null;
+      }
+      session.roadmap = normalizeRoadmapStatuses(session.roadmap);
+      session.updatedAt = new Date().toISOString();
+      await persistSession(session);
+      res.json({ session, roadmap: session.roadmap });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  app.patch('/api/sessions/:id/active-node', async (req: Request, res: Response) => {
+    try {
+      const anonId = getAnonId(req, res);
+      if (!anonId) return;
+      const session = await findOwnedSessionAsync(String(req.params.id), anonId);
+      if (!session) return res.status(404).json({ error: 'Session not found. It may have been deleted.' });
+      const parsed = z.object({ nodeId: z.string().trim().max(80).nullable() }).safeParse(req.body || {});
+      if (!parsed.success) return res.status(400).json({ error: 'Invalid active node.' });
+      const nodeId = parsed.data.nodeId || null;
+      if (nodeId && !findRoadmapNode(session.roadmap, nodeId)) {
+        return res.status(404).json({ error: 'Roadmap node not found.' });
+      }
+      session.activeNodeId = nodeId;
+      session.updatedAt = new Date().toISOString();
+      await persistSession(session);
+      res.json({ session });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  app.patch('/api/sessions/:id/mode', async (req: Request, res: Response) => {
+    try {
+      const anonId = getAnonId(req, res);
+      if (!anonId) return;
+      const session = await findOwnedSessionAsync(String(req.params.id), anonId);
+      if (!session) return res.status(404).json({ error: 'Session not found. It may have been deleted.' });
+      const parsed = z.object({ mode: z.enum(['learning', 'exam']) }).safeParse(req.body || {});
+      if (!parsed.success) return res.status(400).json({ error: 'Invalid path mode.' });
+      session.mode = parsed.data.mode;
+      session.updatedAt = new Date().toISOString();
+      await persistSession(session);
+      res.json({ session });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  app.post('/api/sessions/:id/nodes/:nodeId/lesson', async (req: Request, res: Response) => {
+    try {
+      const anonId = getAnonId(req, res);
+      if (!anonId) return;
+      const session = await findOwnedSessionAsync(String(req.params.id), anonId);
+      if (!session) return res.status(404).json({ error: 'Session not found. It may have been deleted.' });
+      const nodeId = String(req.params.nodeId);
+      const parsed = NodeLessonRequestSchema.safeParse({
+        nodeId,
+        roadmapId: (req.body as { roadmapId?: string } | undefined)?.roadmapId || session.roadmap?.id || '',
+        mode: (req.body as { mode?: string } | undefined)?.mode || session.mode || 'learning',
+      });
+      if (!parsed.success) {
+        return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid lesson request.' });
+      }
+      if (!session.roadmap) {
+        return res.status(409).json({ error: 'Generate a roadmap first, then open a node.' });
+      }
+      if (parsed.data.roadmapId && parsed.data.roadmapId !== session.roadmap.id) {
+        return res.status(409).json({ error: 'This node belongs to a different roadmap. Reload the session.' });
+      }
+      const entry = findRoadmapNode(session.roadmap, nodeId);
+      if (!entry) return res.status(404).json({ error: 'Roadmap node not found.' });
+      if (entry.node.status === 'locked') {
+        return res.status(409).json({ error: 'This node is locked. Complete its prerequisites first.' });
+      }
+
+      // Mark the node as started. Locked nodes reject the transition.
+      if (entry.node.status !== 'completed') {
+        session.roadmap = applyNodeTransition(session.roadmap, nodeId, 'start');
+      }
+      const lesson = await generateNodeLesson({
+        node: entry.node,
+        roadmap: session.roadmap,
+        mode: parsed.data.mode,
+        prompt: session.prompt,
+      });
+      // Non-destructive: keep earlier lessons for this node and append the new one.
+      const history = session.nodeLessons?.[nodeId] ?? [];
+      session.nodeLessons = { ...(session.nodeLessons || {}), [nodeId]: [...history, lesson] };
+      session.activeNodeId = nodeId;
+      session.mode = parsed.data.mode;
+      session.updatedAt = new Date().toISOString();
+      await persistSession(session);
+      res.json({ session, lesson });
+    } catch (err) {
+      const e = err as { statusCode?: number; message?: string };
+      if (e?.statusCode === 403) return res.status(403).json({ error: e.message });
+      if (typeof e?.statusCode === 'number' && e.statusCode >= 400 && e.statusCode < 500) {
+        return res.status(400).json({ error: e.message || 'This node cannot be opened yet.' });
+      }
+      handleError(res, err);
+    }
+  });
+
+  const nodeTransitionHandler = (transition: 'complete' | 'reopen') =>
+    async (req: Request, res: Response) => {
+      try {
+        const anonId = getAnonId(req, res);
+        if (!anonId) return;
+        const session = await findOwnedSessionAsync(String(req.params.id), anonId);
+        if (!session) return res.status(404).json({ error: 'Session not found. It may have been deleted.' });
+        if (!session.roadmap) return res.status(409).json({ error: 'This session has no roadmap yet.' });
+        const nodeId = String(req.params.nodeId);
+        if (!findRoadmapNode(session.roadmap, nodeId)) {
+          return res.status(404).json({ error: 'Roadmap node not found.' });
+        }
+        try {
+          session.roadmap = applyNodeTransition(session.roadmap, nodeId, transition);
+        } catch (transitionErr) {
+          return res.status(409).json({ error: (transitionErr as Error).message });
+        }
+        if (transition === 'complete') session.activeNodeId = nodeId;
+        session.updatedAt = new Date().toISOString();
+        await persistSession(session);
+        res.json({ session, roadmap: session.roadmap });
+      } catch (err) {
+        handleError(res, err);
+      }
+    };
+
+  app.post('/api/sessions/:id/nodes/:nodeId/complete', nodeTransitionHandler('complete'));
+  app.post('/api/sessions/:id/nodes/:nodeId/reopen', nodeTransitionHandler('reopen'));
+
+  app.post('/api/sessions/:id/chat', async (req: Request, res: Response) => {
+    try {
+      const anonId = getAnonId(req, res);
+      if (!anonId) return;
+      const session = await findOwnedSessionAsync(String(req.params.id), anonId);
+      if (!session) return res.status(404).json({ error: 'Session not found. It may have been deleted.' });
+      const parsed = ContinuationChatSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid chat message.' });
+      }
+      const { message } = parsed.data;
+      const roadmapId = parsed.data.roadmapId || session.roadmap?.id || '';
+      const activeNodeId = parsed.data.activeNodeId || session.activeNodeId || '';
+      if (session.roadmap && roadmapId && roadmapId !== session.roadmap.id) {
+        return res.status(409).json({ error: 'This chat belongs to a different roadmap. Reload the session.' });
+      }
+      if (session.roadmap && activeNodeId && !findRoadmapNode(session.roadmap, activeNodeId)) {
+        return res.status(409).json({ error: 'This active node is not part of the current roadmap.' });
+      }
+      const mode = session.mode ?? 'learning';
+      const now = new Date().toISOString();
+      let chatActiveNodeId = activeNodeId;
+      const push = (role: 'user' | 'assistant', text: string) => {
+        session.chatMessages = [
+          ...(session.chatMessages || []),
+          {
+            id: `msg-${randomUUID()}`,
+            role,
+            text,
+            roadmapId: roadmapId || undefined,
+            activeNodeId: chatActiveNodeId || undefined,
+            createdAt: new Date().toISOString(),
+          },
+        ].slice(-100);
+      };
+
+      const openOrTeachNode = async (nodeId: string): Promise<{ openedNow: boolean; nodeTitle: string }> => {
+        const current = findRoadmapNode(session.roadmap, nodeId);
+        if (!current) return { openedNow: false, nodeTitle: nodeId };
+        if (current.node.status === 'available') {
+          session.roadmap = applyNodeTransition(session.roadmap!, nodeId, 'start');
+        }
+        session.activeNodeId = nodeId;
+        chatActiveNodeId = nodeId;
+        const existing = session.nodeLessons?.[nodeId] ?? [];
+        const fresh = findRoadmapNode(session.roadmap, nodeId)?.node ?? current.node;
+        if (existing.length === 0 && fresh.status !== 'locked') {
+          const lesson = await generateNodeLesson({
+            node: fresh,
+            roadmap: session.roadmap!,
+            mode,
+            prompt: session.prompt,
+          });
+          session.nodeLessons = { ...(session.nodeLessons || {}), [nodeId]: [lesson] };
+          return { openedNow: true, nodeTitle: fresh.title };
+        }
+        return { openedNow: false, nodeTitle: fresh.title };
+      };
+
+      let replyText: string;
+      let greeting = false;
+      const requestedWeek = session.roadmap ? parseWeekNavigation(message) : null;
+      const weekTarget = requestedWeek
+        ? session.roadmap?.weeks.find((w) => w.week === requestedWeek) ?? null
+        : null;
+      const studentAsk = session.roadmap && activeNodeId && isStudyContinuePrompt(message);
+      if (weekTarget) {
+        const nodes = weekTarget.days.flatMap((d) => d.nodes);
+        const target =
+          nodes.find((n) => n.status === 'in_progress') ||
+          nodes.find((n) => n.status === 'available') ||
+          nodes.find((n) => n.status === 'completed') ||
+          nodes[0];
+        if (target) {
+          const opened = await openOrTeachNode(target.id);
+          const weekTitle = weekTarget.title.replace(/^Week \d+:\s*/, '');
+          replyText = `Week ${weekTarget.week}: ${weekTitle}. Active node is ${target.id.toUpperCase()} ${opened.nodeTitle}${opened.openedNow ? '. Lesson opened.' : '.'}`;
+        } else {
+          replyText = `Week ${weekTarget.week} has no nodes yet.`;
+        }
+      } else if (studentAsk) {
+        const opened = await openOrTeachNode(activeNodeId);
+        replyText = opened.openedNow
+          ? `Opened ${activeNodeId.toUpperCase()} ${opened.nodeTitle}. Read the core mechanics, then answer the check question in the Doubt pane.`
+          : `You are on ${activeNodeId.toUpperCase()} ${opened.nodeTitle}. Its lesson is open above. Try the check question in the Doubt pane.`;
+      } else if (isGreetingInput(message)) {
+        greeting = true;
+        replyText = buildContextualGreeting({
+          roadmap: session.roadmap ?? null,
+          activeNodeId: activeNodeId || null,
+          mode,
+        });
+      } else if (
+        looksLikeRoadmapRequest(message) ||
+        !session.roadmap ||
+        (session.roadmap && /\broadmap\b/i.test(message) && requestTimeframe(message))
+      ) {
+        session.roadmap = await generateRoadmap(message, extractTimeframe(message), mode);
+        session.nodeLessons = {};
+        session.examSprint = null;
+        session.mode = mode;
+        session.activeNodeId = null;
+        chatActiveNodeId = '';
+        const weeks = session.roadmap.weeks.length;
+        const nodes = flattenRoadmap(session.roadmap).length;
+        replyText = `I built your ${session.roadmap.timeframe} roadmap: "${session.roadmap.title}" with ${weeks} week(s) and ${nodes} node(s). Click any roadmap card to tag it and open its lesson.`;
+      } else {
+        const entry = findRoadmapNode(session.roadmap, activeNodeId);
+        // Continuation chat stays fast: one fallback call, no draft -> verify pass.
+        const doubt = await generateDoubtAnswer({
+          sessionId: session.id,
+          question: message,
+          mode: 'explain',
+          nodeId: activeNodeId || undefined,
+          quote: entry?.node.summary || '',
+          roadmap: session.roadmap,
+          contextText: entry ? `${entry.node.title}: ${entry.node.summary || ''}` : '',
+          skipVerification: true,
+        });
+        replyText = doubt.answer;
+      }
+      push('user', message);
+      push('assistant', replyText);
+      session.updatedAt = now;
+      await persistSession(session);
+      res.json({ session, reply: replyText, greeting, roadmap: session.roadmap ?? null });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  app.post('/api/sessions/:id/doubt-answer', async (req: Request, res: Response) => {
+    try {
+      const anonId = getAnonId(req, res);
+      if (!anonId) return;
+      const session = await findOwnedSessionAsync(String(req.params.id), anonId);
+      if (!session) return res.status(404).json({ error: 'Session not found. It may have been deleted.' });
+      const parsed = DoubtRequestSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid doubt request.' });
+      }
+      const question = parsed.data.question;
+      const mode = parsed.data.mode;
+      const nodeId = parsed.data.nodeId || '';
+      const anchorId = parsed.data.anchorId || '';
+      const quote = parsed.data.quote || '';
+      const roadmapId = parsed.data.roadmapId || session.roadmap?.id || '';
+      if (session.roadmap && roadmapId && roadmapId !== session.roadmap.id) {
+        return res.status(409).json({ error: 'This doubt belongs to a different roadmap. Reload the session.' });
+      }
+      if (nodeId && session.roadmap && !findRoadmapNode(session.roadmap, nodeId)) {
+        return res.status(409).json({ error: 'This node is not part of the current roadmap.' });
+      }
+      const entry = findRoadmapNode(session.roadmap, nodeId);
+      const contextText = [
+        entry ? `${entry.node.title}: ${entry.node.summary || ''}` : '',
+        entry ? `Prerequisites: ${entry.node.prerequisites.join(', ') || 'none'}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const doubt = await generateDoubtAnswer({
+        sessionId: session.id,
+        question,
+        mode,
+        nodeId,
+        anchorId,
+        quote,
+        roadmap: session.roadmap,
+        contextText,
+      });
+      // Persisted threads are keyed by (sessionId, nodeId, anchorId).
+      session.doubtThreads = [...(session.doubtThreads || []), doubt].slice(-300);
+      session.updatedAt = new Date().toISOString();
+      await persistSession(session);
+      res.json({ session, doubt });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+
+  app.post('/api/sessions/:id/exam-sprint', async (req: Request, res: Response) => {
+    try {
+      const anonId = getAnonId(req, res);
+      if (!anonId) return;
+      const session = await findOwnedSessionAsync(String(req.params.id), anonId);
+      if (!session) return res.status(404).json({ error: 'Session not found. It may have been deleted.' });
+      if (!session.roadmap) {
+        return res.status(409).json({ error: 'Generate a roadmap first. The Exam Path reuses the same node IDs.' });
+      }
+      const weak = new Set<string>();
+      for (const entry of flattenRoadmap(session.roadmap)) {
+        if (entry.node.status !== 'completed') weak.add(entry.node.id);
+      }
+      for (const doubt of session.doubtThreads || []) {
+        if (doubt.nodeId) weak.add(doubt.nodeId);
+      }
+      const sprint = await generateExamSprint({
+        roadmap: session.roadmap,
+        weakNodeIds: Array.from(weak),
+      });
+      session.examSprint = sprint;
+      session.mode = 'exam';
+      session.updatedAt = new Date().toISOString();
+      await persistSession(session);
+      res.json({ session, examSprint: sprint });
+    } catch (err) {
+      handleError(res, err);
+    }
+  });
+}
+
+function requestTimeframe(text: string): string | null {
+  const match = text.match(/\b(\d{1,2})\s*(day|days|week|weeks|month|months)\b/i);
+  return match ? `${match[1]} ${match[2].toLowerCase()}` : null;
 }

@@ -8,9 +8,25 @@ import {
   type WorkspaceSession,
 } from '../types/workspace';
 import { getOrCreateAnonymousSessionId } from './storage';
+import type {
+  DoubtAnswer,
+  DoubtRequest,
+  ExamSprint,
+  NodeLesson,
+  Roadmap,
+  RoadmapRequest,
+} from '../schemas/learning';
+import {
+  normalizeDoubt,
+  normalizeLesson,
+  normalizeRoadmap,
+  normalizeSession,
+  normalizeSessionSummary,
+  normalizeSprint,
+} from './workspaceAdapter';
 
-const SUMMARIES_KEY_PREFIX = 'learningcurve_ws_summaries_v1_';
-const SESSION_KEY_PREFIX = 'learningcurve_ws_session_v1_';
+const SUMMARIES_KEY_PREFIX = 'studyverse_ws_summaries_v1_';
+const SESSION_KEY_PREFIX = 'studyverse_ws_session_v1_';
 
 function summaryFromSession(session: WorkspaceSession): SessionSummary {
   const latest = latestVersion(session);
@@ -44,7 +60,9 @@ export function loadCachedSessionSummaries(): SessionSummary[] {
     const raw = localStorage.getItem(summariesKey());
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as SessionSummary[]) : [];
+    return Array.isArray(parsed)
+      ? parsed.map(normalizeSessionSummary).filter((s): s is SessionSummary => Boolean(s))
+      : [];
   } catch {
     return [];
   }
@@ -63,7 +81,10 @@ export function loadCachedWorkspaceSession(id: string): WorkspaceSession | null 
     const raw = localStorage.getItem(sessionKey(id));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed.id === 'string' ? (parsed as WorkspaceSession) : null;
+    if (!parsed || typeof parsed !== 'object' || typeof (parsed as { id?: unknown }).id !== 'string') {
+      return null;
+    }
+    return normalizeSession(parsed);
   } catch {
     return null;
   }
@@ -129,7 +150,9 @@ async function requestJson<T>(url: string, init: RequestInit = {}): Promise<T> {
 export const workspaceApi = {
   listSessions: async (): Promise<SessionSummary[]> => {
     const res = await requestJson<{ sessions: SessionSummary[] }>('/api/sessions');
-    const list = res.sessions || [];
+    const list = (Array.isArray(res.sessions) ? res.sessions : [])
+      .map(normalizeSessionSummary)
+      .filter((s): s is SessionSummary => Boolean(s));
     saveCachedSessionSummaries(list);
     return list;
   },
@@ -145,16 +168,18 @@ export const workspaceApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     });
-    saveCachedWorkspaceSession(res.session);
-    return res.session;
+    const session = normalizeSession(res.session);
+    saveCachedWorkspaceSession(session);
+    return session;
   },
 
   getSession: async (id: string): Promise<WorkspaceSession> => {
     const res = await requestJson<{ session: WorkspaceSession }>(
       `/api/sessions/${encodeURIComponent(id)}`
     );
-    saveCachedWorkspaceSession(res.session);
-    return res.session;
+    const session = normalizeSession(res.session);
+    saveCachedWorkspaceSession(session);
+    return session;
   },
 
   deleteSession: async (id: string): Promise<void> => {
@@ -176,8 +201,9 @@ export const workspaceApi = {
       `/api/sessions/${encodeURIComponent(id)}/ingest`,
       { method: 'POST', body: JSON.stringify(payload) }
     );
-    saveCachedWorkspaceSession(res.session);
-    return res.session;
+    const session = normalizeSession(res.session);
+    saveCachedWorkspaceSession(session);
+    return session;
   },
 
   revise: async (
@@ -193,8 +219,9 @@ export const workspaceApi = {
       `/api/sessions/${encodeURIComponent(id)}/revise`,
       { method: 'POST', body: JSON.stringify(payload) }
     );
-    saveCachedWorkspaceSession(res.session);
-    return res.session;
+    const session = normalizeSession(res.session);
+    saveCachedWorkspaceSession(session);
+    return session;
   },
 
   askDoubt: async (
@@ -213,8 +240,9 @@ export const workspaceApi = {
       `/api/sessions/${encodeURIComponent(id)}/doubt`,
       { method: 'POST', body: JSON.stringify(payload) }
     );
-    saveCachedWorkspaceSession(res.session);
-    return res.session;
+    const session = normalizeSession(res.session);
+    saveCachedWorkspaceSession(session);
+    return session;
   },
 
   submitQuiz: async (
@@ -225,7 +253,134 @@ export const workspaceApi = {
       `/api/sessions/${encodeURIComponent(id)}/quiz/submit`,
       { method: 'POST', body: JSON.stringify(payload) }
     );
-    saveCachedWorkspaceSession(res.session);
-    return res;
+    const session = normalizeSession(res.session);
+    saveCachedWorkspaceSession(session);
+    return {
+      session,
+      attempt: (res.attempt && typeof res.attempt === 'object'
+        ? res.attempt
+        : { id: 'attempt', answers: {}, score: 0, total: 0, percentage: 0, createdAt: new Date().toISOString() }) as QuizAttemptRecord,
+    };
+  },
+
+  // Aligned learning flow helpers
+  generateRoadmap: async (
+    id: string,
+    payload: RoadmapRequest
+  ): Promise<{ session: WorkspaceSession; roadmap: Roadmap }> => {
+    const res = await requestJson<{ session: WorkspaceSession; roadmap: Roadmap }>(
+      `/api/sessions/${encodeURIComponent(id)}/roadmap`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+    const session = normalizeSession(res.session);
+    saveCachedWorkspaceSession(session);
+    return { session, roadmap: normalizeRoadmap(res.roadmap) ?? session.roadmap! };
+  },
+
+  setActiveNode: async (id: string, nodeId: string | null): Promise<WorkspaceSession> => {
+    const res = await requestJson<{ session: WorkspaceSession }>(
+      `/api/sessions/${encodeURIComponent(id)}/active-node`,
+      { method: 'PATCH', body: JSON.stringify({ nodeId }) }
+    );
+    const session = normalizeSession(res.session);
+    saveCachedWorkspaceSession(session);
+    return session;
+  },
+
+  setPathMode: async (id: string, mode: 'learning' | 'exam'): Promise<WorkspaceSession> => {
+    const res = await requestJson<{ session: WorkspaceSession }>(
+      `/api/sessions/${encodeURIComponent(id)}/mode`,
+      { method: 'PATCH', body: JSON.stringify({ mode }) }
+    );
+    const session = normalizeSession(res.session);
+    saveCachedWorkspaceSession(session);
+    return session;
+  },
+
+  openNodeLesson: async (
+    id: string,
+    nodeId: string,
+    payload: { roadmapId?: string; mode?: 'learning' | 'exam' }
+  ): Promise<{ session: WorkspaceSession; lesson: NodeLesson }> => {
+    const res = await requestJson<{ session: WorkspaceSession; lesson: NodeLesson }>(
+      `/api/sessions/${encodeURIComponent(id)}/nodes/${encodeURIComponent(nodeId)}/lesson`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+    const session = normalizeSession(res.session);
+    saveCachedWorkspaceSession(session);
+    return { session, lesson: normalizeLesson(res.lesson, nodeId, session.roadmap?.id ?? '') };
+  },
+
+  completeNode: async (id: string, nodeId: string): Promise<WorkspaceSession> => {
+    const res = await requestJson<{ session: WorkspaceSession }>(
+      `/api/sessions/${encodeURIComponent(id)}/nodes/${encodeURIComponent(nodeId)}/complete`,
+      { method: 'POST', body: JSON.stringify({}) }
+    );
+    const session = normalizeSession(res.session);
+    saveCachedWorkspaceSession(session);
+    return session;
+  },
+
+  reopenNode: async (id: string, nodeId: string): Promise<WorkspaceSession> => {
+    const res = await requestJson<{ session: WorkspaceSession }>(
+      `/api/sessions/${encodeURIComponent(id)}/nodes/${encodeURIComponent(nodeId)}/reopen`,
+      { method: 'POST', body: JSON.stringify({}) }
+    );
+    const session = normalizeSession(res.session);
+    saveCachedWorkspaceSession(session);
+    return session;
+  },
+
+  sendChat: async (
+    id: string,
+    payload: {
+      message: string;
+      roadmapId?: string;
+      activeNodeId?: string;
+      thread?: DoubtThreadMessage[];
+    }
+  ): Promise<{ session: WorkspaceSession; reply: string; greeting: boolean; roadmap: Roadmap | null }> => {
+    const res = await requestJson<{
+      session: WorkspaceSession;
+      reply: string;
+      greeting: boolean;
+      roadmap: Roadmap | null;
+    }>(`/api/sessions/${encodeURIComponent(id)}/chat`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    const session = normalizeSession(res.session);
+    saveCachedWorkspaceSession(session);
+    return {
+      session,
+      reply: typeof res.reply === 'string' ? res.reply : '',
+      greeting: res.greeting === true,
+      roadmap: normalizeRoadmap(res.roadmap) ?? session.roadmap ?? null,
+    };
+  },
+
+  askDoubtAnswer: async (
+    id: string,
+    payload: DoubtRequest
+  ): Promise<{ session: WorkspaceSession; doubt: DoubtAnswer }> => {
+    const res = await requestJson<{ session: WorkspaceSession; doubt: DoubtAnswer }>(
+      `/api/sessions/${encodeURIComponent(id)}/doubt-answer`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+    const session = normalizeSession(res.session);
+    saveCachedWorkspaceSession(session);
+    return { session, doubt: normalizeDoubt(res.doubt) };
+  },
+
+  generateExamSprint: async (
+    id: string
+  ): Promise<{ session: WorkspaceSession; examSprint: ExamSprint }> => {
+    const res = await requestJson<{ session: WorkspaceSession; examSprint: ExamSprint }>(
+      `/api/sessions/${encodeURIComponent(id)}/exam-sprint`,
+      { method: 'POST', body: JSON.stringify({}) }
+    );
+    const session = normalizeSession(res.session);
+    saveCachedWorkspaceSession(session);
+    return { session, examSprint: normalizeSprint(res.examSprint) ?? session.examSprint! };
   },
 };

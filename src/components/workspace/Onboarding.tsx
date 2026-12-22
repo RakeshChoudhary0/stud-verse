@@ -1,4 +1,4 @@
-import { ArrowRight, GitBranch, ListChecks, MessagesSquare, ShieldAlert, Tags } from 'lucide-react';
+import { ArrowRight, GitBranch, ListChecks, MessagesSquare, Pin, Route } from 'lucide-react';
 
 interface OnboardingProps {
   onContinue: () => void;
@@ -8,22 +8,22 @@ const FEATURES = [
   {
     title: 'Roadmap first',
     icon: GitBranch,
-    line: 'Every session starts with a roadmap inferred from your prompt or file.',
+    line: 'Every session starts with a timeframe roadmap made of clickable node cards.',
   },
   {
-    title: 'Tag any anchor',
-    icon: Tags,
-    line: 'Click a paragraph (P-1, P-2) or a diagram (D-1, D-2) to attach it to a doubt.',
+    title: 'Click-to-teach',
+    icon: Route,
+    line: 'Open any node for a lesson: mental model, failure modes, diagrams, code, and a self-check.',
   },
   {
-    title: 'Doubt Solver',
-    icon: MessagesSquare,
-    line: 'Get intuition, a step-by-step breakdown, an example, and pitfalls.',
+    title: 'Pin any doubt',
+    icon: Pin,
+    line: 'Pin a paragraph, quote, or node anchor from the center pane and ask in the right pane.',
   },
   {
-    title: 'Question bank',
+    title: 'Learning and Exam paths',
     icon: ListChecks,
-    line: '10+ MCQs, 10+ interview questions, and 10+ competitive problems per document.',
+    line: 'Both paths share the same node IDs. Exam mode adds weightings, drills, and weak-concept sprints.',
   },
 ];
 
@@ -54,22 +54,31 @@ export function Onboarding({ onContinue }: OnboardingProps) {
                   strokeWidth="2"
                   strokeLinecap="round"
                 />
-                <path d="M3 20.5H21" stroke="currentColor" strokeWidth="1.4" strokeOpacity="0.4" strokeLinecap="round" />
+                <path
+                  d="M3 20.5H21"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeOpacity="0.4"
+                  strokeLinecap="round"
+                />
               </svg>
             </span>
             <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">
-              AI Study Workspace
+              Studyverse
             </span>
           </div>
 
-          <h1 className="mt-7 max-w-3xl font-display text-[34px] font-bold leading-[1.08] tracking-[-0.02em] text-[#0F172A] sm:text-5xl lg:text-[56px]">
-            THE NEW ERA OF LEARNING CURVE
+          <p className="mt-7 text-[12px] font-semibold uppercase tracking-[0.2em] text-[#0284c7]">
+            The New Era of Student
+          </p>
+          <h1 className="mt-3 max-w-3xl font-display text-[32px] font-bold leading-[1.08] tracking-[-0.02em] text-[#0F172A] sm:text-5xl lg:text-[52px]">
+            THE NEW ERA OF LEARING CURVE
           </h1>
 
           <p className="mt-5 max-w-2xl text-[15px] leading-7 text-slate-600 sm:text-base">
-            Turn any prompt, PDF, PPTX, or TXT file into a roadmap-first study workspace. The track
-            and roadmap come from your material. Every paragraph and diagram gets a tag anchor for
-            focused doubts. Each revision adds a new version and keeps the old ones.
+            Turn a prompt, PDF, PPTX, or TXT file into a three-pane study workspace. The center
+            pane holds your roadmap and continuation chat. The right pane holds the doubt solver.
+            Learning Path and Exam Path share the same topic graph.
           </p>
 
           <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -90,17 +99,11 @@ export function Onboarding({ onContinue }: OnboardingProps) {
             })}
           </div>
 
-          <div className="mt-8 flex flex-col gap-4 border-t border-[#E2E8F0] pt-6 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-2.5 text-xs leading-5 text-slate-500">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#0284c7]" />
-              <p className="max-w-md">
-                <span className="font-semibold text-slate-600">Study aid only.</span>{' '}
-                AI-generated summaries, explanations, and questions may contain errors. They are
-                never guaranteed to be correct. Verify critical details against your source
-                material.
-              </p>
+          <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2 text-[12px] text-slate-500">
+              <MessagesSquare className="h-4 w-4 text-[#40E0D0]" />
+              <span>No login needed. Anonymous session IDs scope your data.</span>
             </div>
-
             <button
               type="button"
               onClick={onContinue}
@@ -113,7 +116,7 @@ export function Onboarding({ onContinue }: OnboardingProps) {
         </div>
 
         <p className="mt-5 text-center text-[11px] tracking-wide text-slate-400">
-          No login needed. Your sessions stay in this workspace.
+          You can re-run this tour at any time from the header.
         </p>
       </div>
     </div>

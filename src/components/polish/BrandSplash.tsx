@@ -50,7 +50,7 @@ export function BrandSplash() {
               transition={{ duration: 0.3, delay: 0.18, ease: [0.22, 1, 0.36, 1] }}
               className="font-display text-[17px] font-bold tracking-tight text-[#0F172A]"
             >
-              Learning Curve
+              Studyverse
             </motion.p>
           </div>
         </motion.div>

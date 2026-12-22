@@ -7,6 +7,7 @@ import type {
   ExamSprintPlanRecord,
 } from '../src/types/study.js';
 import type { WorkspaceSession } from '../src/types/workspace.js';
+import { assertSameOwner, isUuid, resolveOwnedRowId } from './ownership.js';
 
 let cachedClient: SupabaseClient | null = null;
 
@@ -109,6 +110,25 @@ function mapExamPlanRow(row: Record<string, unknown>): ExamSprintPlanRecord {
   };
 }
 
+/**
+ * Check the owner of an existing row before an upsert keyed on `id`.
+ * Throws a 403 OwnershipError when the row belongs to a different session.
+ */
+async function ensureRowOwner(client: SupabaseClient, table: string, id: string, anonId: string): Promise<void> {
+  const { data, error } = await client
+    .from(table)
+    .select('anonymous_session_id')
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw error;
+  assertSameOwner((data as { anonymous_session_id?: string } | null)?.anonymous_session_id ?? null, anonId);
+}
+async function resolveOwnedId(client: SupabaseClient, table: string, requestedId: string | undefined, anonId: string): Promise<string | undefined> {
+  if (!isUuid(requestedId)) return undefined;
+  await ensureRowOwner(client, table, requestedId, anonId);
+  return resolveOwnedRowId(anonId, requestedId, anonId);
+}
+
 export async function syncAllForSession(anonId: string) {
   const client = getClient();
   if (!client) return null;
@@ -156,7 +176,7 @@ export async function upsertStudySession(anonId: string, session: StudySession) 
   const client = getClient();
   if (!client) return null;
 
-  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(session.id);
+  const ownedId = await resolveOwnedId(client, 'study_sessions', session.id, anonId);
   const payload: Record<string, unknown> = {
     anonymous_session_id: anonId,
     title: session.title.slice(0, 200),
@@ -165,7 +185,7 @@ export async function upsertStudySession(anonId: string, session: StudySession) 
     summary_data: session.summaryData ?? null,
     mindmap_data: session.mindMapData ?? null,
   };
-  if (isUuid) payload.id = session.id;
+  if (ownedId) payload.id = ownedId;
 
   const { data, error } = await client
     .from('study_sessions')
@@ -190,12 +210,8 @@ export async function deleteStudySession(anonId: string, id: string) {
 export async function saveConceptRecord(anonId: string, concept: SavedConcept) {
   const client = getClient();
   if (!client) return null;
-  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(concept.id);
-  const sessionUuid =
-    concept.studySessionId &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(concept.studySessionId)
-      ? concept.studySessionId
-      : null;
+  const ownedId = await resolveOwnedId(client, 'saved_concepts', concept.id, anonId);
+  const sessionUuid = isUuid(concept.studySessionId) ? concept.studySessionId : null;
 
   const payload: Record<string, unknown> = {
     anonymous_session_id: anonId,
@@ -208,7 +224,7 @@ export async function saveConceptRecord(anonId: string, concept: SavedConcept) {
     is_difficult: concept.isDifficult,
     selection_count: concept.selectionCount,
   };
-  if (isUuid) payload.id = concept.id;
+  if (ownedId) payload.id = ownedId;
 
   const { data, error } = await client
     .from('saved_concepts')
@@ -256,12 +272,8 @@ export async function deleteConceptRecord(anonId: string, id: string) {
 export async function saveQuizAttemptRecord(anonId: string, attempt: QuizAttempt) {
   const client = getClient();
   if (!client) return null;
-  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attempt.id);
-  const sessionUuid =
-    attempt.studySessionId &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attempt.studySessionId)
-      ? attempt.studySessionId
-      : null;
+  const ownedId = await resolveOwnedId(client, 'quiz_attempts', attempt.id, anonId);
+  const sessionUuid = isUuid(attempt.studySessionId) ? attempt.studySessionId : null;
 
   const payload: Record<string, unknown> = {
     anonymous_session_id: anonId,
@@ -275,7 +287,7 @@ export async function saveQuizAttemptRecord(anonId: string, attempt: QuizAttempt
     total_questions: attempt.totalQuestions,
     percentage: attempt.percentage,
   };
-  if (isUuid) payload.id = attempt.id;
+  if (ownedId) payload.id = ownedId;
 
   const { data, error } = await client
     .from('quiz_attempts')
@@ -313,7 +325,7 @@ export async function upsertExamPlanRecord(anonId: string, plan: ExamSprintPlanR
   const client = getClient();
   if (!client) return null;
 
-  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(plan.id);
+  const ownedId = await resolveOwnedId(client, 'exam_plans', plan.id, anonId);
   const payload: Record<string, unknown> = {
     anonymous_session_id: anonId,
     subject_name: (plan.subjectName || '').slice(0, 200),
@@ -326,7 +338,7 @@ export async function upsertExamPlanRecord(anonId: string, plan: ExamSprintPlanR
     daily_plan: plan.dailyPlan ?? null,
     paper_pattern: plan.paperPattern ?? null,
   };
-  if (isUuid) payload.id = plan.id;
+  if (ownedId) payload.id = ownedId;
 
   const { data, error } = await client
     .from('exam_plans')
@@ -413,6 +425,8 @@ export async function upsertWorkspaceSessionRecord(
 ): Promise<WorkspaceSession | null> {
   const client = getClient();
   if (!client) return null;
+  // Never let another session take over an existing workspace session row.
+  await ensureRowOwner(client, 'workspace_sessions', session.id, anonId);
   const payload = {
     id: session.id,
     anonymous_session_id: anonId,

@@ -57,6 +57,8 @@ export function upsertWorkspaceSessionInFile(session: WorkspaceSession): void {
   const all = loadWorkspaceSessionsFromFile();
   const idx = all.findIndex((s) => s.id === session.id);
   if (idx >= 0) {
+    // Never let a session overwrite a row that belongs to another anonymous ID.
+    if (all[idx].anonymousSessionId !== session.anonymousSessionId) return;
     all[idx] = session;
   } else {
     all.unshift(session);
@@ -111,6 +113,12 @@ export function upsertExamPlanInFile(
     updatedAt: plan.updatedAt || now,
   };
   const all = loadExamPlansFromFile();
+  const sameIdOtherOwner = all.find(
+    (p) => p.id === normalized.id && p.anonymousSessionId !== anonId
+  );
+  if (sameIdOtherOwner) {
+    throw Object.assign(new Error('Forbidden: this plan belongs to another session.'), { statusCode: 403 });
+  }
   const idx = all.findIndex((p) => p.id === normalized.id && p.anonymousSessionId === anonId);
   if (idx >= 0) {
     all[idx] = normalized;

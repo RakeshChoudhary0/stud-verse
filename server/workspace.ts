@@ -23,9 +23,48 @@ import {
   type WorkspaceSession,
 } from '../src/types/workspace.js';
 import { GEMINI_MODEL } from './model.js';
+import { runStructuredInteraction } from './ai.js';
+import type { RawBlock } from './workspaceBlocks.js';
+import {
+  clip,
+  normalizeKey,
+  shuffleWithSeed,
+  rotateOptions,
+  parseMarkdownToBlocks,
+  reindex,
+  isParagraphLike,
+  blockPieces,
+  assignAnchors,
+  deriveRoadmap,
+  flowDiagramFromRoadmap,
+} from './workspaceBlocks.js';
+import {
+  SYSTEM_DESIGN_SEED,
+  SYSTEM_DESIGN_DIAGRAMS,
+  isSystemDesignDemo,
+  inferTopicFromPrompt,
+  genericTopicMarkdown,
+  clozeMcqs,
+  topicMcqFillers,
+  buildInterviewItems,
+  buildCompetitiveItems,
+  ensureMcqCount,
+  ensureBankCount,
+} from './workspaceFallback.js';
+import {
+  DISCLAIMER_TEXT,
+  LlmCoreSchema,
+  LlmBankSchema,
+  GENERATED_JSON_SCHEMA,
+  CORE_JSON_SCHEMA,
+  BANK_JSON_SCHEMA,
+  type LlmCore,
+  type LlmBank,
+} from './workspacePrompts.js';
+
+export { DISCLAIMER_TEXT } from './workspacePrompts.js';
 
 const TEMPERATURE = 0.15;
-export const DISCLAIMER_TEXT = 'AI-generated study aid; verify critical details and may contain errors.';
 
 export function isGeminiConfigured(): boolean {
   const key = process.env.GEMINI_API_KEY;
@@ -34,760 +73,6 @@ export function isGeminiConfigured(): boolean {
 
 // ---------------------------------------------------------------------------
 // Shared helpers
-// ---------------------------------------------------------------------------
-
-function clip(text: string, max: number): string {
-  const clean = text.replace(/\s+/g, ' ').trim();
-  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
-}
-
-function normalizeKey(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function shuffleWithSeed<T>(items: T[], seed: number): T[] {
-  const arr = [...items];
-  let s = seed || 1;
-  for (let i = arr.length - 1; i > 0; i--) {
-    s = (s * 9301 + 49297) % 233280;
-    const j = Math.floor((s / 233280) * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
-
-function rotateOptions(
-  correct: string,
-  wrong: [string, string, string],
-  seed: number
-): { options: [string, string, string, string]; correctIndex: number } {
-  const mixed = shuffleWithSeed([correct, ...wrong], seed);
-  return {
-    options: [mixed[0], mixed[1], mixed[2], mixed[3]] as [string, string, string, string],
-    correctIndex: mixed.indexOf(correct),
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Markdown / plain text parser (supports code meta, examples, notes)
-// ---------------------------------------------------------------------------
-
-function parseFenceInfo(info: string): { lang?: string; meta?: CodeMeta } {
-  const trimmed = info.trim();
-  const tokens = trimmed.split(/\s+/).filter(Boolean);
-  const lang = tokens[0] && !tokens[0].includes('=') ? tokens[0] : undefined;
-  const meta: CodeMeta = {};
-  const re = /(input|output|complexity)="([^"]*)"/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(trimmed))) {
-    const key = m[1].toLowerCase() as keyof CodeMeta;
-    meta[key] = m[2];
-  }
-  return { lang, meta: Object.keys(meta).length > 0 ? meta : undefined };
-}
-
-function splitLongParagraph(text: string): string[] {
-  const clean = text.replace(/\s+/g, ' ').trim();
-  if (clean.length <= 320) return clean ? [clean] : [];
-  const sentences = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
-  const out: string[] = [];
-  let current = '';
-  for (const s of sentences) {
-    const piece = s.trim();
-    if (!piece) continue;
-    if (current && (current + ' ' + piece).length > 280) {
-      out.push(current);
-      current = piece;
-    } else {
-      current = current ? `${current} ${piece}` : piece;
-    }
-  }
-  if (current) out.push(current);
-  return out;
-}
-
-type RawBlock = Omit<DocBlock, 'line'>;
-
-export function parseMarkdownToBlocks(raw: string): DocBlock[] {
-  const lines = raw.replace(/\r\n/g, '\n').split('\n');
-  const blocks: RawBlock[] = [];
-  let inCode = false;
-  let codeLang: string | undefined;
-  let codeMeta: CodeMeta | undefined;
-  let codeBuffer: string[] = [];
-
-  const flushCode = () => {
-    const text = codeBuffer.join('\n').trim();
-    if (text) blocks.push({ kind: 'code', text, lang: codeLang, meta: codeMeta });
-    codeBuffer = [];
-    codeLang = undefined;
-    codeMeta = undefined;
-  };
-
-  for (const rawLine of lines) {
-    const line = rawLine.replace(/\s+$/, '');
-    const trimmed = line.trim();
-
-    if (trimmed.startsWith('```')) {
-      if (inCode) {
-        flushCode();
-        inCode = false;
-      } else {
-        inCode = true;
-        const info = parseFenceInfo(trimmed.slice(3));
-        codeLang = info.lang;
-        codeMeta = info.meta;
-      }
-      continue;
-    }
-    if (inCode) {
-      codeBuffer.push(rawLine);
-      continue;
-    }
-    if (!trimmed) continue;
-
-    const headingMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
-    if (headingMatch) {
-      blocks.push({ kind: 'heading', text: headingMatch[2].trim(), level: headingMatch[1].length });
-      continue;
-    }
-    if (trimmed.startsWith('> ')) {
-      for (const piece of splitLongParagraph(trimmed.slice(2))) {
-        blocks.push({ kind: 'example', text: piece });
-      }
-      continue;
-    }
-    const bulletMatch = trimmed.match(/^(?:[-*•]|\d+[.)])\s+(.+)$/);
-    if (bulletMatch) {
-      for (const piece of splitLongParagraph(bulletMatch[1])) {
-        blocks.push({ kind: 'list', text: piece });
-      }
-      continue;
-    }
-    if (/^(note|tip|warning|important)\s*:/i.test(trimmed)) {
-      blocks.push({ kind: 'note', text: trimmed });
-      continue;
-    }
-    for (const piece of splitLongParagraph(trimmed)) {
-      blocks.push({ kind: 'paragraph', text: piece });
-    }
-  }
-  if (inCode) flushCode();
-
-  return reindex(blocks);
-}
-
-function reindex(blocks: RawBlock[] | DocBlock[]): DocBlock[] {
-  return blocks
-    .filter((b) => b.text && b.text.trim())
-    .map((b, i) => {
-      const next: DocBlock = {
-        kind: b.kind,
-        text: b.text.trim(),
-        line: i + 1,
-      };
-      if (b.kind === 'heading') next.level = b.level || 2;
-      if (b.lang) next.lang = b.lang;
-      if (b.meta) next.meta = b.meta;
-      if (b.topic) next.topic = b.topic;
-      return next;
-    });
-}
-
-function isParagraphLike(block: DocBlock): boolean {
-  return block.kind === 'paragraph' || block.kind === 'example' || block.kind === 'topic';
-}
-
-/** Text pieces inside one block, so topic cards feed the same grounding used by plain paragraphs. */
-function blockPieces(block: DocBlock): string[] {
-  if (block.kind === 'topic' && block.topic) {
-    return [
-      block.topic.intuition,
-      block.topic.mechanism,
-      block.topic.failureStory,
-      block.topic.workedExample || '',
-    ].filter((t) => Boolean(t && t.trim()));
-  }
-  return block.text ? [block.text] : [];
-}
-
-function assignAnchors(blocks: DocBlock[], diagrams: DiagramSpec[]): void {
-  let paragraphCount = 0;
-  for (const b of blocks) {
-    if (isParagraphLike(b)) {
-      paragraphCount += 1;
-      b.anchor = `P-${paragraphCount}`;
-    } else {
-      delete b.anchor;
-    }
-  }
-  diagrams.forEach((d, i) => {
-    d.anchor = `D-${i + 1}`;
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Roadmap and diagram builders
-// ---------------------------------------------------------------------------
-
-function deriveRoadmap(blocks: DocBlock[]): RoadmapStep[] {
-  const topicBlocks = blocks.filter((b) => b.kind === 'topic' && b.topic);
-  if (topicBlocks.length >= 2) {
-    return topicBlocks.slice(0, 10).map((b, i) => {
-      const t = b.topic as TopicCard;
-      return {
-        step: i + 1,
-        title: t.title.replace(/^\d+[.)]\s*/, '').trim(),
-        detail: clip(t.intuition || t.mechanism, 150),
-      };
-    });
-  }
-  const headings = blocks.filter((b) => b.kind === 'heading' && (b.level || 1) >= 2);
-  const pool = headings.length >= 2 ? headings : blocks.filter((b) => b.kind === 'heading');
-  if (pool.length >= 2) {
-    const picked = pool.slice(0, 10);
-    return picked.map((h, i) => {
-      const end = picked[i + 1]?.line ?? Number.MAX_SAFE_INTEGER;
-      const detailBlock = blocks.find(
-        (b) => b.line > h.line && b.line < end && (b.kind === 'paragraph' || b.kind === 'example' || b.kind === 'list')
-      );
-      return {
-        step: i + 1,
-        title: h.text.replace(/^\d+[.)]\s*/, '').trim(),
-        detail: detailBlock
-          ? clip(detailBlock.text, 150)
-          : 'Study this stage, then test yourself with the question bank.',
-      };
-    });
-  }
-  const anchors = blocks.filter(isParagraphLike).map((b) => b.anchor).filter(Boolean) as string[];
-  const last = anchors[anchors.length - 1] || 'the notes';
-  const mid = anchors[Math.floor(anchors.length / 2)] || last;
-  return [
-    { step: 1, title: 'Survey and define key terms', detail: `Read ${anchors[0] || 'the material'} and list the terms you must know.` },
-    { step: 2, title: 'Read closely and build the model', detail: `Work from ${anchors[0] || 'the start'} to ${mid}. Tag anything unclear.` },
-    { step: 3, title: 'Apply with examples and practice', detail: `Cover ${mid} to ${last} and solve the practice questions.` },
-    { step: 4, title: 'Recall and test yourself', detail: 'Use the MCQs, interview, and competitive tabs. Review every miss.' },
-  ];
-}
-
-function flowDiagramFromRoadmap(roadmap: RoadmapStep[], title: string): DiagramSpec {
-  const picks = roadmap.slice(0, 6);
-  const nodes = picks.map((r, i) => ({ id: `n${i + 1}`, label: clip(r.title, 26) }));
-  const edges = nodes.slice(0, -1).map((n, i) => ({ from: n.id, to: nodes[i + 1].id }));
-  return { type: 'flow', title, nodes, edges };
-}
-
-// ---------------------------------------------------------------------------
-// Deterministic seeded content for the common demo query
-// ---------------------------------------------------------------------------
-
-const SYSTEM_DESIGN_SEED = `# System Design: From Requirements to Reliable Systems
-
-## 1. What System Design Solves
-System design turns a vague product idea into a clear architecture that stays fast, correct, and affordable as it grows.
-Every design starts with requirements. Functional requirements list what the system must do, such as letting a user shorten a URL. Non-functional requirements describe how well it must do it: latency, availability, scale, security, and cost.
-> Example: A ticket booking site during a flash sale must sell the same seat to only one buyer. That is a correctness requirement under heavy load, not a feature.
-
-## 2. Requirements and Back-of-the-Envelope Numbers
-Back-of-the-envelope math estimates traffic, storage, and bandwidth before you draw anything. Write every assumption down so another engineer can check it.
-Latency is the time one request takes from the user's point of view. Throughput is how many requests finish each second. A system can have high throughput and still feel slow when p99 latency is poor.
-A simple estimate chain: daily active users times actions per user gives requests per day; divide by about 86,400 to get average requests per second; multiply by two or three for peak traffic.
-> Example: 10 million daily users each make 5 requests. That is 50 million requests per day, about 580 per second on average, and roughly 1,700 per second at peak.
-
-## 3. Core Building Blocks
-A client is the browser or app that sends requests. An API gateway receives each request, checks it, and routes it to the right service.
-A load balancer spreads traffic across healthy server instances and removes failed ones from rotation. A service owns one business capability and its own data.
-A cache stores hot data in fast memory to cut database reads. A message queue decouples producers from consumers so slow work happens later in the background.
-A relational database keeps durable state with transactions. Object storage holds files and large blobs outside the database, and a CDN caches static content close to users.
-> Example: On a shopping home page, product listings come from a cache and a CDN. The order button writes to the database through a queue-backed service so a slow email step never blocks checkout.
-
-## 4. Scaling and Caching
-Vertical scaling means a bigger machine. It is simple, but it hits a hard ceiling and creates one large failure point.
-Horizontal scaling adds more machines behind a load balancer. Stateless services scale easily because any instance can serve any request. Keep session state in a shared store such as Redis, never in one server's memory.
-A cache needs an expiry policy and an invalidation plan. Without both, users see stale data and no one knows why.
-Sharding splits data across nodes by a partition key. Replication keeps copies of data to serve more reads and survive node failures.
-> Example: A read-heavy product page serves most requests from cache. When a price changes, the write path deletes that cache key so the next read loads fresh data.
-
-\`\`\`js input="productId = 42" output="product record, served from cache when present" complexity="One O(1) cache lookup plus at most one database read"
-async function getProduct(productId) {
-  const key = "product:" + productId;
-  const cached = await cache.get(key);
-  if (cached) return JSON.parse(cached);
-  const row = await db.findProduct(productId);
-  await cache.set(key, JSON.stringify(row), { EX: 300 });
-  return row;
-}
-\`\`\`
-
-## 5. Data, Consistency, and Messaging
-ACID transactions keep data correct under concurrent writes. Eventual consistency means replicas converge over time, not at the same instant.
-The CAP theorem says that during a network partition a distributed system must trade off consistency and availability. Partition tolerance itself is not optional.
-Idempotency keys make retried writes safe: the server recognizes a repeated request and returns the first result instead of creating a duplicate.
-> Example: A payment API receives the same request twice after a network timeout. With a client order key, it returns the original order instead of charging the card twice.
-
-\`\`\`js input="clientOrderId = 'ord_123', payload = { amount: 499 }" output="the same order id on every retry" complexity="One key lookup plus at most one insert"
-async function createOrder(clientOrderId, payload) {
-  const existing = await db.orders.findByKey(clientOrderId);
-  if (existing) return existing.id;
-  return db.orders.insert({ id: clientOrderId, amount: payload.amount });
-}
-\`\`\`
-
-## 6. Reliability Patterns
-A single point of failure is a component whose outage stops the whole system. Add redundancy, health checks, and failover to remove it.
-Timeouts stop one slow dependency from blocking every request. Retries need exponential backoff and jitter so clients do not hammer a recovering service.
-Circuit breakers stop calls to a failing service for a short time and let it recover. Graceful degradation keeps core features working when optional features fail.
-Observability uses logs, metrics, and traces together. Define SLIs and SLOs so the team agrees on what healthy means.
-> Example: When the recommendation service times out, the product page still renders without recommendations. The core purchase path stays alive.
-
-\`\`\`js input="a dependency that fails for the first 3 attempts" output="retries near 100 ms, 200 ms, and 400 ms plus random jitter" complexity="O(attempts) time; total wait stays inside the timeout budget"
-async function retryWithBackoff(task, attempts = 4) {
-  for (let i = 0; i < attempts; i++) {
-    try {
-      return await task();
-    } catch (err) {
-      if (i === attempts - 1) throw err;
-      const wait = 100 * 2 ** i + Math.random() * 100;
-      await new Promise((resolve) => setTimeout(resolve, wait));
-    }
-  }
-}
-\`\`\`
-
-## 7. Common Designs
-A URL shortener needs a key generator, a lookup table, and a cache because redirects are read-heavy.
-A news feed chooses between fan-out on write, which is fast to read, and fan-out on read, which is cheaper for users with many followers.
-A chat service keeps persistent connections and orders messages per conversation. A file upload service uses pre-signed URLs and object storage.
-A payment flow needs idempotency, an audit trail, and strong consistency on balances.
-> Example: A video app stores uploads in object storage, streams them through a CDN, and keeps only metadata in the database.
-
-## 8. Interview Method and Revision Checklist
-Step one: clarify requirements and scale numbers. Step two: sketch the API and data model. Step three: draw the box diagram. Step four: deep dive into one or two bottlenecks. Step five: state trade-offs, failure modes, and monitoring.
-A strong answer names trade-offs, not only components. Say what you would measure and what you would change when the numbers grow ten times.
-> Example: When asked to scale a read-heavy API, answer in order: cache repeated reads, add read replicas, fix slow queries, then shard only if writes also grow.
-
-Note: AI-generated notes can contain errors. Verify critical facts against your course material.`;
-
-const SYSTEM_DESIGN_DIAGRAMS: Array<DiagramSpec & { afterHeading?: string }> = [
-  {
-    type: 'layers',
-    title: 'Request Path in a Typical Web System',
-    afterHeading: 'Core Building Blocks',
-    nodes: [
-      { id: 'client', label: 'Client / Browser', group: 'Edge' },
-      { id: 'cdn', label: 'CDN + Load Balancer', group: 'Edge' },
-      { id: 'gateway', label: 'API Gateway', group: 'Service' },
-      { id: 'service', label: 'Stateless Services', group: 'Service' },
-      { id: 'cache', label: 'Cache (Redis)', group: 'Data' },
-      { id: 'db', label: 'Primary DB + Replica', group: 'Data' },
-    ],
-    edges: [],
-  },
-  {
-    type: 'cycle',
-    title: 'Reliability Feedback Loop',
-    afterHeading: 'Reliability Patterns',
-    nodes: [
-      { id: 'detect', label: 'Detect' },
-      { id: 'diagnose', label: 'Diagnose' },
-      { id: 'mitigate', label: 'Mitigate' },
-      { id: 'learn', label: 'Learn' },
-      { id: 'improve', label: 'Improve' },
-    ],
-    edges: [],
-  },
-];
-
-function isSystemDesignDemo(prompt: string, key: string): boolean {
-  if (!/\bsystem design\b/.test(key)) return false;
-  return key.split(' ').length <= 14 && prompt.length <= 160;
-}
-
-function inferTopicFromPrompt(prompt: string): string {
-  let text = prompt
-    .replace(/\s+/g, ' ')
-    .replace(/[?!.]+$/g, '')
-    .trim();
-  const patterns = [
-    /^(?:please\s+)?(?:i\s+(?:want|would like|need)\s+to\s+(?:learn|study|master|revise|understand)|i\s+want\s+a\s+roadmap\s+(?:for|on|to)|teach\s+me|help\s+me\s+(?:learn|study|understand)|give\s+me\s+(?:a\s+)?(?:proper\s+)?(?:roadmap|notes|study\s+(?:plan|notes))\s+(?:for|on|about)|learn|study|roadmap\s+for|notes\s+on|about)\s+/i,
-  ];
-  for (const pattern of patterns) {
-    const m = text.match(pattern);
-    if (m) {
-      text = text.slice(m[0].length);
-      break;
-    }
-  }
-  text = text
-    .replace(/\s*,?\s*(?:give\s+me|with|including|and)\b.*$/i, '')
-    .replace(/^(?:the|a|an)\s+/i, '')
-    .replace(/\s+(?:from\s+scratch|for\s+beginners?|in\s+\d+\s+days?)$/i, '')
-    .trim();
-  if (!text) text = prompt.replace(/\s+/g, ' ').trim();
-  if (text.length > 60) text = clip(text, 60);
-  return text.replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function genericTopicMarkdown(topic: string): string {
-  return `# ${topic}: Study Roadmap
-
-> Example: You asked to learn ${topic}. This local outline gives you a structure to fill with your own notes.
-
-## 1. Orientation
-${topic} becomes easier when you can name its main ideas and see how they connect.
-Write down what you already know about ${topic}, then list three questions you want to answer.
-This outline is a local fallback because the AI service was not available. Treat it as a study plan, not as a source of facts.
-
-## 2. Key Questions to Answer
-What problem does ${topic} solve, and for whom?
-Which terms appear again and again in the material on ${topic}? Define each one in your own words.
-Which parts of ${topic} are skills, and which parts are facts to remember?
-
-## 3. Core Concepts to Master
-Break ${topic} into small parts and study one part at a time.
-After each part, close the notes and write a short summary from memory.
-Link every new idea in ${topic} to one clear example you can picture.
-
-## 4. A Worked Example
-> Example: Teach one idea from ${topic} to a classmate in two minutes. Then ask the classmate to explain it back to you.
-Note: Replace this practice step with a worked example from your textbook or lecture notes.
-
-## 5. Practice Plan
-Solve two or three short problems on ${topic} without looking at the notes.
-Check each answer against your source and mark where your reasoning went wrong.
-Review the marked items the next day and again after a week.
-
-## 6. Common Mistakes
-Passive re-reading feels productive but builds weak memory. Practise recall instead.
-Skipping the basics of ${topic} makes later topics feel harder than they are.
-Never trust a single AI summary. Check key facts in your course material.
-
-## 7. Advanced Topics and Next Steps
-After the basics, look for links between ${topic} and topics you studied before.
-Build one small project, explanation, or question set that uses ${topic} in a new way.
-
-## 8. Revision Checklist
-Can you explain the main idea of ${topic} in three sentences?
-Can you give one example and one counter-example from ${topic}?
-Can you list two mistakes you made and how you fixed them?`;
-}
-
-// ---------------------------------------------------------------------------
-// Question bank generators (deterministic, grounded in the document)
-// ---------------------------------------------------------------------------
-
-function clozeMcqs(blocks: DocBlock[], limit = 12): McqQuestion[] {
-  const source = blocks
-    .flatMap((b) => {
-      if (!isParagraphLike(b)) return [];
-      const pieces = b.kind === 'topic' ? blockPieces(b) : [b.text];
-      return pieces.map((text, i) => ({ text, anchor: b.anchor, line: b.line * 10 + i }));
-    })
-    .filter((b) => b.text.split(/\s+/).length >= 7 && b.text.split(/\s+/).length <= 80);
-  const vocabulary = Array.from(
-    new Set(
-      blocks
-        .flatMap((b) => b.text.match(/[A-Za-z][A-Za-z-]{4,}/g) || [])
-        .map((w) => w.toLowerCase())
-    )
-  );
-  const fillers = ['process', 'system', 'method', 'result', 'data', 'feature'];
-  const out: McqQuestion[] = [];
-  const step = Math.max(1, Math.floor(source.length / limit));
-  const usedTargets = new Set<string>();
-  for (let i = 0; i < source.length && out.length < limit; i += step) {
-    const block = source[i];
-    const words = block.text.match(/[A-Za-z][A-Za-z-]{4,}/g) || [];
-    if (words.length === 0) continue;
-    const target = [...words].sort((a, b) => b.length - a.length)[0];
-    if (usedTargets.has(target.toLowerCase())) continue;
-    usedTargets.add(target.toLowerCase());
-    const blanked = block.text.replace(
-      new RegExp(`\\b${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`),
-      '____'
-    );
-    const distractors: string[] = [];
-    const offset = (i * 7) % Math.max(1, vocabulary.length);
-    for (let k = 0; k < 9 && distractors.length < 3; k++) {
-      const candidate = vocabulary[(offset + k * 13) % vocabulary.length];
-      if (
-        candidate &&
-        candidate !== target.toLowerCase() &&
-        !distractors.includes(candidate) &&
-        !block.text.toLowerCase().split(/\W+/).includes(candidate)
-      ) {
-        distractors.push(candidate);
-      }
-    }
-    for (const f of fillers) {
-      if (distractors.length >= 3) break;
-      if (f !== target.toLowerCase() && !distractors.includes(f)) distractors.push(f);
-    }
-    const { options, correctIndex } = rotateOptions(
-      target,
-      [distractors[0], distractors[1], distractors[2]],
-      block.line * 17 + 3
-    );
-    out.push({
-      id: `mcq-${out.length + 1}`,
-      question: `Read ${block.anchor || `block ${block.line}`}: "${blanked}" — which word fills the blank?`,
-      options,
-      correctIndex,
-      explanation: `${block.anchor || `Block ${block.line}`} says: "${block.text}"`,
-      anchor: block.anchor,
-    });
-  }
-  return out;
-}
-
-function topicMcqFillers(topic: string): McqQuestion[] {
-  const templates: Array<[string, string, [string, string, string]]> = [
-    ['What is the best first step when you start to learn a new topic?', 'Map the main ideas and key terms', ['Memorise every sentence from the last page', 'Skip all examples', 'Read only the summary']],
-    ['Which habit best shows that you understand a topic?', 'Explaining it in your own words without notes', ['Highlighting the whole page', 'Copying the text into a new file', 'Reading the title twice']],
-    ['You get a practice question wrong. What should you do next?', 'Read the explanation, then retry after a short break', ['Ignore it and move on', 'Delete the question', 'Change the subject']],
-    ['Why must you check AI-generated notes against a trusted source?', 'AI outputs can contain errors', ['AI notes are always too short', 'AI cannot read text', 'AI notes cost more']],
-    ['What makes spaced review effective?', 'Reviewing at growing intervals over time', ['Reviewing once for many hours', 'Only reviewing before the exam', 'Never reviewing after the first read']],
-    ['Which is a good way to make a new idea stick?', 'Connect it to an example you already know', ['Read it ten times quickly', 'Write it down once and hide it', 'Skip the definition']],
-    ['What should you write first when you plan a revision session?', 'The two or three topics you find hardest', ['The topics you already know well', 'A list of every page number', 'Nothing, just start reading']],
-    ['How should you use the roadmap in this workspace?', 'Work through one stage at a time and test yourself after each', ['Ignore it and jump to the MCQs', 'Read only the last stage', 'Treat it as the final answer']],
-    ['Which action is the strongest sign of active learning?', 'Solving a new problem without looking at the notes', ['Re-reading the same paragraph', 'Watching a video at double speed', 'Copying the diagram by hand']],
-    ['When is the best time to review a topic you just learned?', 'Shortly after learning it, then again on later days', ['Only the night before the exam', 'Never, if it felt easy', 'Once a year']],
-    ['What should you do when the AI notes mention a fact you need for an exam?', 'Verify it in your textbook or course material', ['Trust it without checking', 'Delete the whole session', 'Ask the same question again and pick the shortest answer']],
-    ['Which study plan is most likely to keep you consistent?', 'Short focused sessions with a clear goal for each one', ['One very long session the night before', 'No plan at all', 'Only reading when you feel motivated']],
-  ];
-  return templates.map(([question, correct, wrong], i) => {
-    const { options, correctIndex } = rotateOptions(correct, wrong, i * 31 + 5);
-    return {
-      id: `mcq-f-${i + 1}`,
-      question: `${question} (${topic})`,
-      options,
-      correctIndex,
-      explanation: `Best choice: "${correct}". ${question}`,
-    };
-  });
-}
-
-interface Section {
-  title: string;
-  paragraphs: DocBlock[];
-  allBlocks: DocBlock[];
-}
-
-function collectSections(blocks: DocBlock[]): Section[] {
-  const sections: Section[] = [];
-  let current: Section | null = null;
-  for (const b of blocks) {
-    if (b.kind === 'heading') {
-      current = { title: b.text.replace(/^\d+[.)]\s*/, '').trim(), paragraphs: [], allBlocks: [] };
-      sections.push(current);
-      continue;
-    }
-    if (!current) {
-      current = { title: 'Overview', paragraphs: [], allBlocks: [] };
-      sections.push(current);
-    }
-    current.allBlocks.push(b);
-    if (isParagraphLike(b)) current.paragraphs.push(b);
-  }
-  return sections.filter((s) => s.paragraphs.length > 0 || s.allBlocks.length > 0);
-}
-
-function buildInterviewItems(topic: string, blocks: DocBlock[], minCount: number): BankItem[] {
-  const sections = collectSections(blocks);
-  const items: BankItem[] = [];
-  for (const section of sections.slice(0, 8)) {
-    const points = section.paragraphs
-      .slice(0, 3)
-      .map((p) => `${p.anchor ? `${p.anchor}: ` : ''}${clip(blockPieces(p)[0] || p.text, 240)}`);
-    if (points.length === 0) {
-      points.push(...section.allBlocks.slice(0, 2).map((b) => clip(b.text, 200)));
-    }
-    if (points.length === 0) continue;
-    items.push({
-      id: `iv-${items.length + 1}`,
-      title: `Explain: ${clip(section.title, 60)}`,
-      prompt: `In an interview, explain "${section.title}" as it applies to ${topic}. Give the main idea, one concrete example, and one common mistake.`,
-      difficulty: items.length < 2 ? 'easy' : items.length < 5 ? 'medium' : 'hard',
-      hint: `Start from the key points under "${section.title}" in this document.`,
-      points,
-      anchor: section.paragraphs[0]?.anchor,
-    });
-  }
-
-  const paragraphs = blocks.filter(isParagraphLike);
-  const support = (start: number): string[] => {
-    const out: string[] = [];
-    for (let k = 0; k < 3 && paragraphs.length > 0; k++) {
-      const p = paragraphs[(start + k * 3) % paragraphs.length];
-      out.push(`${p.anchor ? `${p.anchor}: ` : ''}${clip(blockPieces(p)[0] || p.text, 220)}`);
-    }
-    return out.length > 0 ? out : ['Use the key points from this document and verify them in your source.'];
-  };
-
-  const fillers: Array<[string, string, string, 'easy' | 'medium' | 'hard']> = [
-    [`How would you explain ${topic} to a complete beginner?`, `Give a one-minute explanation of ${topic} with no jargon. Then add one everyday analogy.`, 'Start with the problem the topic solves, then give one example.', 'easy'],
-    [`Walk through a real-world use of ${topic}. What would you do first?`, `Describe a real situation where ${topic} matters. List your first three actions in order.`, 'Name the goal, the constraint, and the first concrete step.', 'medium'],
-    [`What are three common mistakes people make in ${topic}?`, `List three mistakes, explain why each happens, and say how to avoid it.`, 'Connect each mistake to a step or idea in the roadmap.', 'medium'],
-    [`Compare two ideas inside ${topic}. When would you pick each?`, `Pick two ideas from ${topic}. Compare them on one example and state when each is the better choice.`, 'Use a simple table: idea, strength, weakness, best use.', 'hard'],
-    [`How would you test whether someone truly understands ${topic}?`, `Design a five-minute check for ${topic} that uses recall, an example, and one new problem.`, 'Ask for an explanation, then a transfer task on a new case.', 'medium'],
-    [`Give a five-minute summary of ${topic}.`, `Summarise ${topic} in five minutes: the main idea, the key parts, one example, and one open question.`, 'Follow the roadmap stages in order.', 'easy'],
-  ];
-  let fi = 0;
-  while (items.length < minCount) {
-    const [title, prompt, hint, difficulty] = fillers[fi % fillers.length];
-    const round = Math.floor(fi / fillers.length);
-    items.push({
-      id: `iv-${items.length + 1}`,
-      title: round === 0 ? title : `${title} (set ${round + 1})`,
-      prompt,
-      difficulty,
-      hint,
-      points: support(fi * 2),
-      anchor: paragraphs[(fi * 2) % Math.max(1, paragraphs.length)]?.anchor,
-    });
-    fi += 1;
-  }
-  return items.slice(0, Math.max(minCount, 12));
-}
-
-function buildCompetitiveItems(topic: string, blocks: DocBlock[], minCount: number): BankItem[] {
-  const items: BankItem[] = [];
-  const codeBlocks = blocks.filter((b) => b.kind === 'code');
-  const paragraphs = blocks.filter(isParagraphLike);
-
-  codeBlocks.slice(0, 4).forEach((code, i) => {
-    items.push({
-      id: `cq-${items.length + 1}`,
-      title: `Code task ${i + 1}: trace and analyse the ${code.lang || 'code'} snippet`,
-      prompt: `Without running it, explain what the snippet in the document does. State its time and space cost, and give one input that could break it.${code.meta?.input ? ` Example input: ${code.meta.input}.` : ''}${code.meta?.output ? ` Expected result: ${code.meta.output}.` : ''}`,
-      difficulty: i === 0 ? 'easy' : 'medium',
-      constraints: [
-        'Time limit: 10 minutes',
-        'Do not run the code',
-        'State time and space complexity',
-        'Name one failing or edge input',
-      ],
-      hint: code.meta?.complexity || 'Trace one small input by hand, line by line.',
-      points: [
-        'Read the function signature and identify its inputs and output.',
-        'Trace the loop or call path with the smallest useful input.',
-        `Compare your trace with the note: ${code.meta?.complexity || 'state the complexity in your own words'}.`,
-        'List edge cases: empty input, one item, and very large input.',
-        code.text.split('\n').slice(0, 3).join(' ').trim().slice(0, 140),
-      ],
-      anchor: paragraphs[Math.min(i, Math.max(0, paragraphs.length - 1))]?.anchor,
-    });
-  });
-
-  const sections = collectSections(blocks).slice(0, 6);
-  for (const section of sections) {
-    const sourceText = section.paragraphs[0]?.text || section.allBlocks[0]?.text || '';
-    items.push({
-      id: `cq-${items.length + 1}`,
-      title: `Applied problem: ${clip(section.title, 52)}`,
-      prompt: `You have 15 minutes. Using only ideas from "${section.title}", solve a small unseen problem about ${topic} and explain each step of your reasoning.`,
-      difficulty: items.length % 3 === 0 ? 'hard' : 'medium',
-      constraints: [
-        'Time limit: 15 minutes',
-        `Use the definitions from "${section.title}"`,
-        'Write the steps before the final answer',
-      ],
-      hint: clip(sourceText, 180) || 'Restate the problem first, then list the concepts that apply.',
-      points: [
-        'Restate the problem in one sentence and name the goal.',
-        'List the two or three ideas from this section that apply.',
-        `Sketch the solution using: ${clip(sourceText, 200) || 'the key idea of this section'}.`,
-        'Check edge cases and state one assumption you made.',
-      ],
-      anchor: section.paragraphs[0]?.anchor,
-    });
-  }
-
-  const fillers: Array<[string, string, string[], string, string[]]> = [
-    [
-      `Design challenge: a mini-project that uses ${topic}`,
-      `You have 20 minutes. Plan a small project or study artefact that uses ${topic}. State the goal, the inputs, the steps, and how you would check that it works.`,
-      ['Time limit: 20 minutes', 'Use at most one page', 'Include one example and one check question'],
-      'Start from one roadmap stage and keep the scope small.',
-      ['State the goal in one sentence.', 'List the inputs and the expected output.', 'Break the work into 3-4 ordered steps.', 'Define one check that proves the result is correct.'],
-    ],
-    [
-      `Debug challenge: find the weak point in a ${topic} plan`,
-      `A classmate shares a study plan for ${topic} that only re-reads the notes. In 10 minutes, list three weaknesses and rewrite the plan so it builds real skill.`,
-      ['Time limit: 10 minutes', 'List exactly three weaknesses', 'Rewrite each one as an action'],
-      'Think about recall, examples, and feedback.',
-      ['Name the weakness in one sentence.', 'Explain why it fails to build understanding.', 'Replace it with an active task from this document.', 'Say how you would measure improvement.'],
-    ],
-    [
-      `Teach-back challenge: explain ${topic} in 5 minutes`,
-      `Write a five-minute explanation of ${topic} for a classmate. Cover the main idea, one worked example, and two facts the classmate must verify in a trusted source.`,
-      ['Time limit: 5 minutes', 'Use simple sentences', 'Include one example and two facts to verify'],
-      'Use the roadmap stages as your outline.',
-      ['Open with the problem the topic solves.', 'Give the main idea in two sentences.', 'Add one example grounded in the document.', 'Close with two facts to verify and one question.'],
-    ],
-  ];
-  let fi = 0;
-  while (items.length < minCount) {
-    const [title, prompt, constraints, hint, points] = fillers[fi % fillers.length];
-    const round = Math.floor(fi / fillers.length);
-    items.push({
-      id: `cq-${items.length + 1}`,
-      title: round === 0 ? title : `${title} (set ${round + 1})`,
-      prompt,
-      difficulty: 'medium',
-      constraints,
-      hint,
-      points,
-      anchor: paragraphs[fi % Math.max(1, paragraphs.length)]?.anchor,
-    });
-    fi += 1;
-  }
-  return items.slice(0, Math.max(minCount, 12));
-}
-
-function ensureMcqCount(
-  provided: McqQuestion[],
-  blocks: DocBlock[],
-  topic: string,
-  minCount = 10
-): McqQuestion[] {
-  const out = [...provided];
-  if (out.length < minCount) {
-    for (const item of clozeMcqs(blocks, 12)) {
-      if (out.length >= minCount) break;
-      if (!out.some((q) => q.question === item.question)) out.push(item);
-    }
-  }
-  if (out.length < minCount) {
-    for (const item of topicMcqFillers(topic)) {
-      if (out.length >= minCount) break;
-      if (!out.some((q) => q.question === item.question)) out.push(item);
-    }
-  }
-  return out.slice(0, Math.max(minCount, 12)).map((q, i) => ({ ...q, id: `mcq-${i + 1}` }));
-}
-
-function ensureBankCount(
-  provided: BankItem[],
-  generated: BankItem[],
-  prefix: 'iv' | 'cq',
-  minCount = 10
-): BankItem[] {
-  const out = [...provided];
-  for (const item of generated) {
-    if (out.length >= minCount) break;
-    if (!out.some((x) => x.title.toLowerCase() === item.title.toLowerCase())) out.push(item);
-  }
-  return out.slice(0, Math.max(minCount, 12)).map((item, i) => ({ ...item, id: `${prefix}-${i + 1}` }));
-}
-
-// ---------------------------------------------------------------------------
-// Document assembly
 // ---------------------------------------------------------------------------
 
 export interface GeneratedDocument {
@@ -1113,27 +398,17 @@ export function isGreetingInput(prompt: string): boolean {
 }
 
 function buildGreetingDoc(prompt: string): GeneratedDocument {
-  // Keep the learner's exact text in rawSource and in the reply; never rewrite it.
+  // Short, natural reply. Never dump a long instructional banner.
   const original = prompt;
   const blocks = reindex([
-    { kind: 'heading', text: 'Start with a topic or a file', level: 1 },
     {
       kind: 'paragraph',
-      text: `You wrote: "${clip(original, 80)}". That looks like a greeting, so no lesson or roadmap was made.`,
+      text: 'Hi! What do you want to learn? Tell me a topic like "I want to learn DevOps", and I will build your roadmap.',
     },
-    {
-      kind: 'paragraph',
-      text: 'Type a topic to study, such as "Explain how DNS works" or "I want to learn System Design".',
-    },
-    {
-      kind: 'paragraph',
-      text: 'Or upload a PDF, PPTX, or TXT file in the left sidebar. The roadmap and notes are built from that file.',
-    },
-    { kind: 'note', text: 'No AI call was made for this message, and no question banks were made.' },
   ]);
   assignAnchors(blocks, []);
   return {
-    title: 'Greeting: name a topic or upload a file',
+    title: 'Hello',
     track: 'Greeting',
     isGreeting: true,
     disclaimer: DISCLAIMER_TEXT,
@@ -1144,7 +419,6 @@ function buildGreetingDoc(prompt: string): GeneratedDocument {
     mcqs: [],
     interview: [],
     competitive: [],
-    extractionNotice: GREETING_NOTE,
     sourceMode: 'fallback',
     fallbackReason: 'greeting',
   };
@@ -1263,291 +537,12 @@ function cacheSet(key: string, doc: GeneratedDocument): void {
 // Gemini helpers (strict JSON schema, low temperature, always falls back)
 // ---------------------------------------------------------------------------
 
-const PointsSchema = z
-  .union([z.array(z.string().min(1)), z.string().min(1)])
-  .transform((v) => (Array.isArray(v) ? v : [v]));
-
-const LlmParagraphBlockSchema = z.object({
-  id: z.string().optional(),
-  type: z.literal('paragraph'),
-  heading: z.string().min(1),
-  content: z.string().min(1),
-  intuition: z.string().optional().default(''),
-  failureStory: z.string().optional().default(''),
-  tradeoffs: z
-    .object({
-      use: z.string().optional().default(''),
-      avoid: z.string().optional().default(''),
-      failureMode: z.string().optional().default(''),
-    })
-    .optional(),
-  workedExample: z.string().optional().default(''),
-  pitfalls: z
-    .union([z.array(z.string()), z.string()])
-    .optional()
-    .transform((v) => (Array.isArray(v) ? v : v ? [v] : [])),
-});
-
-const LlmCodeBlockSchema = z.object({
-  id: z.string().optional(),
-  type: z.literal('code'),
-  language: z.string().min(1),
-  code: z.string().min(1),
-  input: z.string().optional().default(''),
-  output: z.string().optional().default(''),
-  complexity: z.string().optional().default(''),
-});
-
-const LlmBlockSchema = z.discriminatedUnion('type', [LlmParagraphBlockSchema, LlmCodeBlockSchema]);
-
-const LlmDiagramSchema = z.object({
-  id: z.string().optional(),
-  type: z.literal('diagram'),
-  title: z.string().min(1),
-  mermaid: z.string().min(1),
-  caption: z.string().optional().default(''),
-});
-
-const LlmRoadmapSchema = z.object({
-  stage: z.number().int().min(1).optional(),
-  title: z.string().min(1),
-  summary: z.string().optional().default(''),
-  subtopics: z.array(z.string()).optional().default([]),
-});
-
-const LlmMcqSchema = z.object({
-  id: z.string().optional(),
-  question: z.string().min(3),
-  options: z.array(z.string().min(1)).length(4),
-  correctIndex: z.number().int().min(0).max(3),
-  explanation: z.string().default(''),
-  anchorId: z.string().optional(),
-  topic: z.string().optional(),
-});
-
-const LlmSummarySchema = z.object({
-  points: z.array(z.string().min(1)).default([]),
-  keyTerms: z
-    .array(
-      z.object({
-        term: z.string().min(1),
-        definition: z.string().min(1),
-      })
-    )
-    .default([]),
-});
-
-const LlmInterviewSchema = z.object({
-  id: z.string().optional(),
-  question: z.string().min(3),
-  keyPoints: PointsSchema,
-  followUp: z.string().optional().default(''),
-  anchorId: z.string().optional(),
-});
-
-const LlmCompetitiveSchema = z.object({
-  id: z.string().optional(),
-  prompt: z.string().min(3),
-  constraints: PointsSchema,
-  hint: z.string().optional().default(''),
-  approach: PointsSchema,
-  anchorId: z.string().optional(),
-});
-
-const LlmCoreSchema = z.object({
-  isGreeting: z.boolean().default(false),
-  track: z.string().min(1).max(80),
-  title: z.string().min(1).max(160),
-  disclaimer: z.string().min(1).default(DISCLAIMER_TEXT),
-  summary: LlmSummarySchema.optional(),
-  roadmap: z.array(LlmRoadmapSchema).min(6).max(12),
-  blocks: z.array(LlmBlockSchema).min(8),
-  diagrams: z.array(LlmDiagramSchema).default([]),
-});
-
-const LlmBankSchema = z.object({
-  mcqs: z.array(LlmMcqSchema).default([]),
-  interviewQuestions: z.array(LlmInterviewSchema).default([]),
-  competitiveQuestions: z.array(LlmCompetitiveSchema).default([]),
-});
-
-type LlmCore = z.infer<typeof LlmCoreSchema>;
-type LlmBank = z.infer<typeof LlmBankSchema>;
-
-const GENERATED_JSON_SCHEMA = {
-  type: 'object',
-  properties: {
-    isGreeting: { type: 'boolean' },
-    track: { type: 'string' },
-    title: { type: 'string' },
-    disclaimer: { type: 'string' },
-    roadmap: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          stage: { type: 'integer' },
-          title: { type: 'string' },
-          summary: { type: 'string' },
-          subtopics: { type: 'array', items: { type: 'string' } },
-        },
-        required: ['stage', 'title', 'summary', 'subtopics'],
-      },
-    },
-    blocks: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          id: { type: 'string' },
-          type: { type: 'string', enum: ['paragraph', 'code'] },
-          heading: { type: 'string' },
-          content: { type: 'string' },
-          intuition: { type: 'string' },
-          failureStory: { type: 'string' },
-          tradeoffs: {
-            type: 'object',
-            properties: {
-              use: { type: 'string' },
-              avoid: { type: 'string' },
-              failureMode: { type: 'string' },
-            },
-            required: ['use', 'avoid', 'failureMode'],
-          },
-          workedExample: { type: 'string' },
-          pitfalls: { type: 'array', items: { type: 'string' } },
-          language: { type: 'string' },
-          code: { type: 'string' },
-          input: { type: 'string' },
-          output: { type: 'string' },
-          complexity: { type: 'string' },
-        },
-        required: ['id', 'type'],
-      },
-    },
-    diagrams: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          id: { type: 'string' },
-          type: { type: 'string', enum: ['diagram'] },
-          title: { type: 'string' },
-          mermaid: { type: 'string' },
-          caption: { type: 'string' },
-        },
-        required: ['id', 'type', 'title', 'mermaid', 'caption'],
-      },
-    },
-    mcqs: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          id: { type: 'string' },
-          question: { type: 'string' },
-          options: { type: 'array', items: { type: 'string' } },
-          correctIndex: { type: 'integer' },
-          explanation: { type: 'string' },
-          anchorId: { type: 'string' },
-          topic: { type: 'string' },
-        },
-        required: ['id', 'question', 'options', 'correctIndex', 'explanation', 'anchorId', 'topic'],
-      },
-    },
-    interviewQuestions: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          id: { type: 'string' },
-          question: { type: 'string' },
-          keyPoints: { type: 'array', items: { type: 'string' } },
-          followUp: { type: 'string' },
-          anchorId: { type: 'string' },
-        },
-        required: ['id', 'question', 'keyPoints', 'followUp', 'anchorId'],
-      },
-    },
-    competitiveQuestions: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          id: { type: 'string' },
-          prompt: { type: 'string' },
-          constraints: { type: 'string' },
-          hint: { type: 'string' },
-          approach: { type: 'string' },
-          anchorId: { type: 'string' },
-        },
-        required: ['id', 'prompt', 'constraints', 'hint', 'approach', 'anchorId'],
-      },
-    },
-  },
-  required: [
-    'isGreeting',
-    'track',
-    'title',
-    'disclaimer',
-    'roadmap',
-    'blocks',
-    'diagrams',
-    'mcqs',
-    'interviewQuestions',
-    'competitiveQuestions',
-  ],
-};
-
-// Call A (roadmap + deep content) and call B (question banks) each get a strict schema.
-const CORE_JSON_SCHEMA = {
-  type: 'object',
-  properties: {
-    isGreeting: GENERATED_JSON_SCHEMA.properties.isGreeting,
-    track: GENERATED_JSON_SCHEMA.properties.track,
-    title: GENERATED_JSON_SCHEMA.properties.title,
-    disclaimer: GENERATED_JSON_SCHEMA.properties.disclaimer,
-    summary: {
-      type: 'object',
-      properties: {
-        points: { type: 'array', items: { type: 'string' } },
-        keyTerms: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              term: { type: 'string' },
-              definition: { type: 'string' },
-            },
-            required: ['term', 'definition'],
-          },
-        },
-      },
-      required: ['points', 'keyTerms'],
-    },
-    roadmap: GENERATED_JSON_SCHEMA.properties.roadmap,
-    blocks: GENERATED_JSON_SCHEMA.properties.blocks,
-    diagrams: GENERATED_JSON_SCHEMA.properties.diagrams,
-  },
-  required: ['isGreeting', 'track', 'title', 'disclaimer', 'summary', 'roadmap', 'blocks', 'diagrams'],
-};
-
-const BANK_JSON_SCHEMA = {
-  type: 'object',
-  properties: {
-    mcqs: GENERATED_JSON_SCHEMA.properties.mcqs,
-    interviewQuestions: GENERATED_JSON_SCHEMA.properties.interviewQuestions,
-    competitiveQuestions: GENERATED_JSON_SCHEMA.properties.competitiveQuestions,
-  },
-  required: ['mcqs', 'interviewQuestions', 'competitiveQuestions'],
-};
-
 function getGeminiClient(): GoogleGenAI | null {
   if (!isGeminiConfigured()) return null;
   try {
     return new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY as string,
-      httpOptions: { headers: { 'User-Agent': 'learning-curve' } },
+      httpOptions: { headers: { 'User-Agent': 'studyverse' } },
     });
   } catch {
     return null;
@@ -1644,67 +639,38 @@ async function geminiCall<T>(
   maxOutputTokens: number,
   label: string
 ): Promise<CallResult<T>> {
-  const ai = getGeminiClient();
-  if (!ai) {
-    const failure: LiveFailure = {
-      reason: 'missing_api_key',
-      detail: 'GEMINI_API_KEY is empty or not set.',
-    };
-    console.warn(`[Learning Curve] Gemini ${label} skipped: reason=${failure.reason} ${failure.detail}`);
-    return { data: null, failure };
-  }
   try {
-    const interaction = await withTimeout(
-      ai.interactions.create({
-        model: GEMINI_MODEL,
-        system_instruction: systemInstruction,
-        input: prompt,
-        store: false,
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: jsonSchema,
-        },
-        generation_config: {
-          temperature: TEMPERATURE,
-          thinking_level: 'low',
-          max_output_tokens: maxOutputTokens,
-        },
-      }),
-      60000
-    );
-    const text = interaction.output_text;
-    if (!text) {
-      const failure: LiveFailure = { reason: 'invalid_response', detail: 'empty output_text' };
-      console.warn(`[Learning Curve] Gemini ${label} failed: reason=${failure.reason} ${failure.detail}`);
-      return { data: null, failure };
-    }
-    let raw: unknown;
-    try {
-      raw = safeJsonParse(text);
-    } catch (err) {
-      const failure: LiveFailure = {
-        reason: 'invalid_response',
-        detail: `JSON parse error: ${(err as Error)?.message || 'unknown'}`,
-      };
-      console.warn(`[Learning Curve] Gemini ${label} failed: reason=${failure.reason} ${failure.detail}`);
-      return { data: null, failure };
-    }
-    const parsed = schema.safeParse(raw);
-    if (!parsed.success) {
-      const failure: LiveFailure = {
-        reason: 'invalid_response',
-        detail: `schema validation: ${parsed.error.issues[0]?.message || 'invalid'}`,
-      };
-      console.warn(`[Learning Curve] Gemini ${label} failed: reason=${failure.reason} ${failure.detail}`);
-      return { data: null, failure };
-    }
-    return { data: parsed.data };
+    // Uses the shared fallback chain (gemini -> groq -> ...), with one repair
+    // retry and strict Zod validation handled inside the router.
+    const data = await runStructuredInteraction<T>({
+      systemInstruction,
+      prompt,
+      schema: jsonSchema as unknown as Record<string, unknown>,
+      validator: schema,
+      maxTokens: maxOutputTokens,
+      temperature: TEMPERATURE,
+    });
+    return { data };
   } catch (err) {
-    const failure = classifyLiveError(err);
-    console.warn(
-      `[Learning Curve] Gemini ${label} failed: reason=${failure.reason} ${failure.detail}`
-    );
+    const status =
+      (err as { statusCode?: number; status?: number })?.statusCode ??
+      (err as { status?: number })?.status;
+    const message = String((err as Error)?.message || err);
+    let reason: FallbackReason = 'api_error';
+    if (/no ai provider/i.test(message)) reason = 'missing_api_key';
+    else if (status === 429 || /quota|rate limit/i.test(message)) reason = 'rate_limited';
+    else if (status === 401 || status === 403 || /authentication failed|api key/i.test(message))
+      reason = 'invalid_api_key';
+    else if (/timed out|timeout/i.test(message)) reason = 'timeout';
+    else if (/fetch failed|network|econn|enotfound|socket|getaddrinfo/i.test(message))
+      reason = 'network_error';
+    else if (/json|schema|validation|all configured ai providers failed/i.test(message))
+      reason = 'invalid_response';
+    const failure: LiveFailure = {
+      reason,
+      detail: `status=${status ?? 'n/a'} message=${message.slice(0, 200)}`,
+    };
+    console.warn(`[Studyverse] AI ${label} failed: reason=${failure.reason} ${failure.detail}`);
     return { data: null, failure };
   }
 }
@@ -2222,7 +1188,7 @@ async function generateLiveDocument(args: {
   if (!bankRes.data) {
     // Call A succeeded; answer banks fall back to local rules and are padded to 10.
     console.warn(
-      `[Learning Curve] Bank call failed; using local question generators. reason=${bankRes.failure.reason}`
+      `[Studyverse] Bank call failed; using local question generators. reason=${bankRes.failure.reason}`
     );
   }
 
@@ -2485,13 +1451,13 @@ async function geminiAnswerDoubt(
     const normalized = normalizeDoubtAnswer(text);
     if (!normalized) {
       console.warn(
-        '[Learning Curve] Doubt answer rejected: not a detailed four-part answer. Using the local detailed builder.'
+        '[Studyverse] Doubt answer rejected: not a detailed four-part answer. Using the local detailed builder.'
       );
       return null;
     }
     return normalized;
   } catch (err) {
-    console.warn('[Learning Curve] Doubt fallback used:', (err as Error)?.message || 'unknown error');
+    console.warn('[Studyverse] Doubt fallback used:', (err as Error)?.message || 'unknown error');
     return null;
   }
 }

@@ -1,3 +1,14 @@
+import type {
+  DoubtAnswer,
+  ExamSprint,
+  NodeLesson,
+  Roadmap,
+  TopicNode,
+  TopicStatus,
+} from '../schemas/learning';
+
+export type { DoubtAnswer, ExamSprint, NodeLesson, Roadmap, TopicNode, TopicStatus };
+
 export type BlockKind =
   | 'heading'
   | 'paragraph'
@@ -235,6 +246,27 @@ export interface WorkspaceSession {
   versions: DocVersion[];
   doubts: DoubtEntry[];
   attempts: QuizAttemptRecord[];
+  /** Active path: both paths reuse the same roadmap node IDs. */
+  mode?: 'learning' | 'exam';
+  /** Shared curriculum roadmap (weeks -> days -> nodes). */
+  roadmap?: Roadmap | null;
+  /** Node lessons per node ID. New entries are appended, never overwritten. */
+  nodeLessons?: Record<string, NodeLesson[]>;
+  /** Currently open node in the center stream. */
+  activeNodeId?: string | null;
+  /** Continuation chat scoped to (roadmapId, activeNodeId). */
+  chatMessages?: Array<{
+    id: string;
+    role: 'user' | 'assistant';
+    text: string;
+    roadmapId?: string;
+    activeNodeId?: string;
+    createdAt: string;
+  }>;
+  /** Contextual doubt threads keyed by (sessionId, nodeId, anchorId). */
+  doubtThreads?: DoubtAnswer[];
+  /** Exam-path sprint built from the same roadmap node IDs. */
+  examSprint?: ExamSprint | null;
   createdAt: string;
   updatedAt: string;
 }

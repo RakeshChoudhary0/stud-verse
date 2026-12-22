@@ -27,11 +27,13 @@ interface SidebarProps {
   onReplayIntro: () => void;
   creating: boolean;
   sessionsLoading: boolean;
+  mode?: 'learning' | 'exam';
+  onSetMode?: (mode: 'learning' | 'exam') => void | Promise<void>;
 }
 
 function sourceLabel(s: SessionSummary): string {
-  if (s.sourceType === 'prompt') return `v${s.versionCount} · roadmap`;
-  return `v${s.versionCount} · ${s.sourceName || s.sourceType.toUpperCase()}`;
+  if (s.sourceType === 'prompt') return 'roadmap';
+  return s.sourceName || s.sourceType.toUpperCase();
 }
 
 export function Sidebar({
@@ -43,6 +45,8 @@ export function Sidebar({
   onReplayIntro,
   creating,
   sessionsLoading,
+  mode = 'learning',
+  onSetMode,
 }: SidebarProps) {
   const [promptText, setPromptText] = useState('');
   const [file, setFile] = useState<{
@@ -118,7 +122,7 @@ export function Sidebar({
           </span>
           <div className="min-w-0">
             <p className="truncate font-display text-[15px] font-bold leading-tight tracking-tight text-[#0F172A]">
-              Learning Curve
+              Studyverse
             </p>
             <p className="truncate text-[10px] font-medium uppercase tracking-[0.16em] text-slate-400">
               Study workspace
@@ -135,6 +139,33 @@ export function Sidebar({
           <RotateCcw className="h-3.5 w-3.5" />
         </button>
       </div>
+
+      {onSetMode ? (
+        <div className="border-b border-[#E2E8F0] px-3.5 py-2.5">
+          <div
+            role="tablist"
+            aria-label="Study mode"
+            className="grid grid-cols-2 gap-1 rounded-full border border-[#E2E8F0] bg-[#F7FAFC] p-0.5"
+          >
+            {(['learning', 'exam'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={mode === m}
+                onClick={() => void onSetMode(m)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  mode === m
+                    ? 'bg-[#00BFFF] text-[#0F172A]'
+                    : 'text-slate-600 hover:text-[#0F172A]'
+                }`}
+              >
+                {m === 'learning' ? 'Learning' : 'Exam'}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {/* Saved sessions */}
       <div className="flex min-h-0 flex-1 flex-col">
@@ -153,9 +184,7 @@ export function Sidebar({
               Loading sessions...
             </div>
           ) : sessions.length === 0 ? (
-            <p className="px-2 py-3 text-xs leading-5 text-slate-400">
-              No sessions yet. Use the composer below to start your first one.
-            </p>
+            <p className="px-2 py-3 text-xs leading-5 text-slate-400">No sessions yet.</p>
           ) : (
             <ul className="space-y-1">
               {sessions.map((s) => {
@@ -208,8 +237,20 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* Bottom-docked composer */}
+      {/* New Goal composer */}
       <div className="border-t border-[#E2E8F0] bg-white/90 p-3">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+            New Goal
+          </p>
+          <button
+            type="button"
+            onClick={onReplayIntro}
+            className="text-[10.5px] font-semibold text-[#0369a1] hover:text-[#00BFFF]"
+          >
+            Re-run onboarding
+          </button>
+        </div>
         <input
           ref={fileInputRef}
           type="file"
@@ -289,9 +330,6 @@ export function Sidebar({
           </div>
         </div>
 
-        <p className="mt-2 px-1 text-[10px] leading-4 text-slate-400">
-          Track and roadmap are inferred from your prompt or file.
-        </p>
         {fileError ? <p className="mt-1.5 text-[11px] leading-4 text-amber-700">{fileError}</p> : null}
         {localError ? <p className="mt-1.5 text-[11px] leading-4 text-rose-600">{localError}</p> : null}
         {creating ? (

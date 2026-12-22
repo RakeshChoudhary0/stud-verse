@@ -24,8 +24,18 @@ import {
   answerExamDoubt,
   generateExamSuggestions,
 } from './server/ai.js';
-import { randomUUID } from 'crypto';
 import { registerWorkspaceRoutes } from './server/workspaceRoutes.js';
+import { getEnabledProviders } from './server/llm/providers.js';
+import { aiRateLimit, dataRateLimit, sessionRateLimit } from './server/rateLimit.js';
+import {
+  ConceptPatchSchema,
+  ConceptWriteSchema,
+  DocumentMetaWriteSchema,
+  ExamPlanWriteSchema,
+  QuizAttemptWriteSchema,
+  StudySessionWriteSchema,
+} from './src/schemas/learning.js';
+import type { StudySession, SavedConcept, QuizAttempt, UploadedDocumentMeta, ExamSprintPlanRecord } from './src/types/study.js';
 import {
   isSupabaseConfigured,
   syncAllForSession,
@@ -54,9 +64,33 @@ const __dirname = path.dirname(__filename);
 const MAX_CONTENT_LENGTH = 80000;
 const MIN_CONTENT_LENGTH = 30;
 
-const app = express();
+export const app = express();
 app.disable('x-powered-by');
-app.use(express.json({ limit: '20mb' }));
+
+// Tighter default body limit (2 MB). The handwriting OCR route accepts larger
+// image payloads and gets its own explicit limit.
+const defaultJson = express.json({ limit: '2mb' });
+const imageJson = express.json({ limit: '30mb' });
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if (req.path === '/api/ai/read-handwriting') return next();
+  return defaultJson(req, res, next);
+});
+
+// JSON error responses for bad or oversized bodies.
+app.use((err: Error & { type?: string; status?: number }, _req: Request, res: Response, next: NextFunction) => {
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request body is too large.' });
+  }
+  if (err instanceof SyntaxError && err.status === 400) {
+    return res.status(400).json({ error: 'Invalid JSON body.' });
+  }
+  return next(err);
+});
+
+// Abusive-traffic guards for expensive AI, session and data endpoints.
+app.use('/api/ai', aiRateLimit);
+app.use('/api/sessions', sessionRateLimit);
+app.use('/api/data', dataRateLimit);
 
 // Shared validation schemas
 const LanguageSchema = z.enum(['en', 'hi', 'mr']).default('en');
@@ -98,6 +132,8 @@ app.get('/api/health', (_req: Request, res: Response) => {
   res.json({
     ok: true,
     geminiConfigured: Boolean(geminiKey && geminiKey !== 'MY_GEMINI_API_KEY'),
+    // Provider names only. API keys never leave the server.
+    llmProviders: getEnabledProviders(process.env),
     supabaseConfigured: isSupabaseConfigured(),
   });
 });
@@ -404,7 +440,7 @@ app.post('/api/ai/exam-answer', async (req: Request, res: Response) => {
 const MAX_PRACTICE_IMAGES = 4;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB per image
 
-app.post('/api/ai/read-handwriting', async (req: Request, res: Response) => {
+app.post('/api/ai/read-handwriting', imageJson, async (req: Request, res: Response) => {
   try {
     const ImageSchema = z.object({
       mimeType: z.enum(['image/jpeg', 'image/png']),
@@ -572,11 +608,29 @@ app.get('/api/data/sync', async (req: Request, res: Response) => {
 
 app.post('/api/data/sessions', async (req: Request, res: Response) => {
   try {
-    if (!isSupabaseConfigured()) return res.json({ configured: false, session: null });
     const anonId = getAnonId(req, res);
     if (!anonId) return;
-    const session = await upsertStudySession(anonId, req.body);
-    res.json({ configured: true, session });
+    const parsed = StudySessionWriteSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid study session.' });
+    }
+    if (!isSupabaseConfigured()) return res.json({ configured: false, session: null });
+    const now = new Date().toISOString();
+    const session: StudySession = {
+      id: parsed.data.id || '',
+      anonymousSessionId: anonId,
+      title: parsed.data.title,
+      originalContent: parsed.data.originalContent,
+      preferredLanguage: parsed.data.preferredLanguage,
+      summaryData: (parsed.data.summaryData as StudySession['summaryData']) ?? null,
+      mindMapData: (parsed.data.mindMapData as StudySession['mindMapData']) ?? null,
+      isDemo: parsed.data.isDemo,
+      sourceFileName: parsed.data.sourceFileName,
+      createdAt: parsed.data.createdAt || now,
+      updatedAt: parsed.data.updatedAt || now,
+    };
+    const saved = await upsertStudySession(anonId, session);
+    res.json({ configured: true, session: saved });
   } catch (err) {
     handleError(res, err);
   }
@@ -596,11 +650,29 @@ app.delete('/api/data/sessions/:id', async (req: Request, res: Response) => {
 
 app.post('/api/data/concepts', async (req: Request, res: Response) => {
   try {
-    if (!isSupabaseConfigured()) return res.json({ configured: false, concept: null });
     const anonId = getAnonId(req, res);
     if (!anonId) return;
-    const concept = await saveConceptRecord(anonId, req.body);
-    res.json({ configured: true, concept });
+    const parsed = ConceptWriteSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid concept.' });
+    }
+    if (!isSupabaseConfigured()) return res.json({ configured: false, concept: null });
+    const now = new Date().toISOString();
+    const concept: SavedConcept = {
+      id: parsed.data.id || '',
+      anonymousSessionId: anonId,
+      studySessionId: parsed.data.studySessionId ?? null,
+      originalSentence: parsed.data.originalSentence,
+      explanation: parsed.data.explanation as SavedConcept['explanation'],
+      topic: parsed.data.topic,
+      language: parsed.data.language,
+      isUnderstood: parsed.data.isUnderstood,
+      isDifficult: parsed.data.isDifficult,
+      selectionCount: parsed.data.selectionCount,
+      createdAt: now,
+    };
+    const saved = await saveConceptRecord(anonId, concept);
+    res.json({ configured: true, concept: saved });
   } catch (err) {
     handleError(res, err);
   }
@@ -608,10 +680,14 @@ app.post('/api/data/concepts', async (req: Request, res: Response) => {
 
 app.patch('/api/data/concepts/:id', async (req: Request, res: Response) => {
   try {
-    if (!isSupabaseConfigured()) return res.json({ configured: false, concept: null });
     const anonId = getAnonId(req, res);
     if (!anonId) return;
-    const concept = await updateConceptRecord(anonId, String(req.params.id), req.body || {});
+    const parsed = ConceptPatchSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid concept update.' });
+    }
+    if (!isSupabaseConfigured()) return res.json({ configured: false, concept: null });
+    const concept = await updateConceptRecord(anonId, String(req.params.id), parsed.data);
     res.json({ configured: true, concept });
   } catch (err) {
     handleError(res, err);
@@ -632,11 +708,29 @@ app.delete('/api/data/concepts/:id', async (req: Request, res: Response) => {
 
 app.post('/api/data/quiz-attempts', async (req: Request, res: Response) => {
   try {
-    if (!isSupabaseConfigured()) return res.json({ configured: false, attempt: null });
     const anonId = getAnonId(req, res);
     if (!anonId) return;
-    const attempt = await saveQuizAttemptRecord(anonId, req.body);
-    res.json({ configured: true, attempt });
+    const parsed = QuizAttemptWriteSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid quiz attempt.' });
+    }
+    if (!isSupabaseConfigured()) return res.json({ configured: false, attempt: null });
+    const attempt: QuizAttempt = {
+      id: parsed.data.id || '',
+      anonymousSessionId: anonId,
+      studySessionId: parsed.data.studySessionId ?? null,
+      topic: parsed.data.topic,
+      difficulty: parsed.data.difficulty,
+      language: parsed.data.language,
+      quizData: parsed.data.quizData as QuizAttempt['quizData'],
+      userAnswers: parsed.data.userAnswers,
+      score: parsed.data.score,
+      totalQuestions: parsed.data.totalQuestions,
+      percentage: parsed.data.percentage,
+      createdAt: new Date().toISOString(),
+    };
+    const saved = await saveQuizAttemptRecord(anonId, attempt);
+    res.json({ configured: true, attempt: saved });
   } catch (err) {
     handleError(res, err);
   }
@@ -644,10 +738,23 @@ app.post('/api/data/quiz-attempts', async (req: Request, res: Response) => {
 
 app.post('/api/data/documents', async (req: Request, res: Response) => {
   try {
-    if (!isSupabaseConfigured()) return res.json({ configured: false });
     const anonId = getAnonId(req, res);
     if (!anonId) return;
-    await saveDocumentMeta(anonId, req.body);
+    const parsed = DocumentMetaWriteSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid document metadata.' });
+    }
+    if (!isSupabaseConfigured()) return res.json({ configured: false });
+    const doc: UploadedDocumentMeta = {
+      id: '',
+      anonymousSessionId: anonId,
+      studySessionId: parsed.data.studySessionId ?? null,
+      fileName: parsed.data.fileName,
+      fileType: parsed.data.fileType,
+      wordCount: parsed.data.wordCount,
+      createdAt: new Date().toISOString(),
+    };
+    await saveDocumentMeta(anonId, doc);
     res.json({ configured: true, ok: true });
   } catch (err) {
     handleError(res, err);
@@ -680,7 +787,29 @@ app.post('/api/data/exam-plans', async (req: Request, res: Response) => {
   try {
     const anonId = getAnonId(req, res);
     if (!anonId) return;
-    const savedLocal = upsertExamPlanInFile(anonId, req.body || {});
+    const parsed = ExamPlanWriteSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid exam plan.' });
+    }
+    const now = new Date().toISOString();
+    const payload: ExamSprintPlanRecord = {
+      id: parsed.data.id || `plan-${Date.now()}`,
+      anonymousSessionId: anonId,
+      subjectName: parsed.data.subjectName,
+      examDate: parsed.data.examDate,
+      createdAt: parsed.data.createdAt || now,
+      updatedAt: parsed.data.updatedAt || now,
+      status: parsed.data.status,
+      sources: parsed.data.sources,
+      questions: (parsed.data.questions as ExamSprintPlanRecord['questions']) ?? null,
+      answers: (parsed.data.answers as ExamSprintPlanRecord['answers']) || {},
+      studyStatus: parsed.data.studyStatus as ExamSprintPlanRecord['studyStatus'],
+      dailyPlan: (parsed.data.dailyPlan as ExamSprintPlanRecord['dailyPlan']) ?? null,
+      paperPattern: (parsed.data.paperPattern as ExamSprintPlanRecord['paperPattern']) ?? null,
+      sourceSessionId: parsed.data.sourceSessionId ?? null,
+      sourceSessionTitle: parsed.data.sourceSessionTitle ?? null,
+    };
+    const savedLocal = upsertExamPlanInFile(anonId, payload);
     if (isSupabaseConfigured()) {
       try {
         const plan = await upsertExamPlanRecord(anonId, savedLocal);
@@ -739,9 +868,12 @@ app.use('/api', (_req: Request, res: Response) => {
   res.status(404).json({ error: 'API endpoint not found.' });
 });
 
-async function startServer() {
+export async function startServer(): Promise<import('http').Server> {
   const isProd = process.env.NODE_ENV === 'production';
   const port = Number(process.env.PORT) || 3000;
+  // Bind to loopback by default. Set HOST=0.0.0.0 only when you need external access
+  // (for example inside a container), because anonymous IDs are the only access control.
+  const host = process.env.HOST?.trim() || '127.0.0.1';
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
@@ -752,12 +884,19 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
-      app.get('*', (_req: Request, res: Response) => {
-        res.sendFile(path.join(distDir, 'index.html'));
-      });
+    const indexFile = path.join(distDir, 'index.html');
+    if (!fs.existsSync(indexFile)) {
+      throw new Error(
+        'Production start failed: dist/index.html is missing. Run "npm run build" first, then start with NODE_ENV=production.'
+      );
     }
+    app.use(express.static(distDir));
+    app.get('*', (req: Request, res: Response) => {
+      if (req.path.startsWith('/api/')) {
+        return res.status(404).json({ error: 'API endpoint not found.' });
+      }
+      return res.sendFile(indexFile);
+    });
   }
 
   // Global error guard
@@ -766,9 +905,21 @@ async function startServer() {
     res.status(500).json({ error: 'Internal server error.' });
   });
 
-  app.listen(port, '0.0.0.0', () => {
-    console.log(`STUDYVERSE server listening on http://localhost:${port}`);
+  const server = app.listen(port, host, () => {
+    console.log(`Studyverse server listening on http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
+    if (host === '0.0.0.0') {
+      console.warn('[Studyverse] HOST=0.0.0.0 exposes the server on all interfaces. There is no login; anonymous session IDs are the only access control.');
+    }
   });
+  return server;
 }
 
-startServer();
+const isMainModule =
+  typeof process.argv[1] === 'string' && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMainModule) {
+  startServer().catch((err) => {
+    console.error(err instanceof Error ? err.message : err);
+    process.exitCode = 1;
+  });
+}

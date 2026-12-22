@@ -22,6 +22,8 @@ import type {
   StudyTopicItem,
 } from '../src/types/study.js';
 import { GEMINI_MODEL } from './model.js';
+import { runWithFallback } from './llm/router.js';
+import type { LLMMeta, LLMTask } from './llm/types.js';
 
 const LANGUAGE_LABELS: Record<LanguageCode, string> = {
   en: 'English',
@@ -71,64 +73,97 @@ function safeJsonParse(raw: string): unknown {
   }
 }
 
-async function runStructuredInteraction<T>(opts: {
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Exposed for tests. Exponential backoff with jitter, capped at 8 seconds. */
+export function computeBackoffDelayMs(rateLimitAttempt: number, retryAfterMs?: number): number {
+  const base = Math.min(8000, 500 * Math.pow(2, Math.max(0, rateLimitAttempt - 1)));
+  const jitter = Math.floor(Math.random() * 250);
+  if (typeof retryAfterMs === 'number' && Number.isFinite(retryAfterMs) && retryAfterMs > 0) {
+    return Math.min(15000, retryAfterMs + jitter);
+  }
+  return Math.min(8000, base + jitter);
+}
+
+function retryAfterFromError(err: unknown): number | undefined {
+  const e = err as {
+    retryAfter?: number;
+    retry_after?: number;
+    headers?: Record<string, string | undefined>;
+    response?: { headers?: { get?: (name: string) => string | null } };
+  };
+  const direct = e?.retryAfter ?? e?.retry_after;
+  if (typeof direct === 'number' && Number.isFinite(direct)) return direct * 1000;
+  const headerVal =
+    e?.headers?.['retry-after'] ?? e?.headers?.['Retry-After'] ?? e?.response?.headers?.get?.('retry-after');
+  if (headerVal) {
+    const seconds = Number(headerVal);
+    if (Number.isFinite(seconds)) return seconds * 1000;
+  }
+  return undefined;
+}
+
+export interface StructuredInteractionOptions {
+  systemInstruction: string;
+  prompt: string;
+  schema: Record<string, unknown>;
+  validator: z.ZodType<unknown>;
+  maxAttempts?: number;
+  task?: LLMTask;
+  skipVerification?: boolean;
+  cacheTtlMs?: number;
+  maxTokens?: number;
+  temperature?: number;
+}
+
+/** Run one structured interaction and return the normalized provider metadata too. */
+export async function runStructuredInteractionWithMeta<T>(opts: {
   systemInstruction: string;
   prompt: string;
   schema: Record<string, unknown>;
   validator: z.ZodType<T>;
   maxAttempts?: number;
+  task?: LLMTask;
+  skipVerification?: boolean;
+  cacheTtlMs?: number;
+  maxTokens?: number;
+  temperature?: number;
+}): Promise<{ data: T; meta: LLMMeta }> {
+  return runWithFallback(
+    {
+      task: opts.task,
+      systemInstruction: opts.systemInstruction,
+      prompt: opts.prompt,
+      schema: opts.schema,
+      skipVerification: opts.skipVerification,
+      cacheTtlMs: opts.cacheTtlMs,
+      maxTokens: opts.maxTokens,
+      temperature: opts.temperature,
+    },
+    opts.validator
+  );
+}
+
+/**
+ * Run a structured interaction through the multi-provider fallback chain in
+ * `server/llm/router.ts`. Every provider output must pass `validator` (Zod).
+ */
+export async function runStructuredInteraction<T>(opts: {
+  systemInstruction: string;
+  prompt: string;
+  schema: Record<string, unknown>;
+  validator: z.ZodType<T>;
+  maxAttempts?: number;
+  task?: LLMTask;
+  skipVerification?: boolean;
+  cacheTtlMs?: number;
+  maxTokens?: number;
+  temperature?: number;
 }): Promise<T> {
-  const ai = getGeminiClient();
-  const maxAttempts = opts.maxAttempts ?? 2;
-  let lastError: unknown;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      const promptWithRepair =
-        attempt === 1
-          ? opts.prompt
-          : `${opts.prompt}\n\nIMPORTANT: Your previous response did not satisfy the required JSON structure. Return strictly valid JSON matching the schema with all required fields populated.`;
-
-      const interaction = await ai.interactions.create({
-        model: GEMINI_MODEL,
-        system_instruction: opts.systemInstruction,
-        input: promptWithRepair,
-        store: false,
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: opts.schema,
-        },
-        generation_config: {
-          thinking_level: 'low',
-        },
-      });
-
-      const rawText = interaction.output_text;
-      if (!rawText || !rawText.trim()) {
-        throw new Error('The AI service returned an empty response.');
-      }
-
-      const parsed = safeJsonParse(rawText);
-      const validated = opts.validator.safeParse(parsed);
-      if (!validated.success) {
-        throw new Error(`Response validation failed: ${validated.error.issues[0]?.message || 'invalid shape'}`);
-      }
-      return validated.data;
-    } catch (err) {
-      lastError = err;
-      const status = (err as { status?: number; statusCode?: number })?.status ??
-        (err as { statusCode?: number })?.statusCode;
-      if (status === 400 || status === 401 || status === 403 || status === 429 || status === 503) {
-        break;
-      }
-      if (attempt < maxAttempts) {
-        await new Promise((r) => setTimeout(r, 400 * attempt));
-      }
-    }
-  }
-
-  throw normalizeAiError(lastError);
+  const result = await runStructuredInteractionWithMeta(opts);
+  return result.data;
 }
 
 function normalizeAiError(err: unknown): Error & { statusCode?: number } {
@@ -138,19 +173,19 @@ function normalizeAiError(err: unknown): Error & { statusCode?: number } {
 
   if (statusCode === 403 || /PERMISSION_DENIED/i.test(msg)) {
     return Object.assign(
-      new Error('Gemini API permission denied. Please check your GEMINI_API_KEY.'),
+      new Error('AI provider permission denied. Please check the server API keys.'),
       { statusCode: 403 }
     );
   }
   if (statusCode === 400 && /API_KEY_INVALID|API key/i.test(msg)) {
     return Object.assign(
-      new Error('Gemini API key appears invalid. Please verify GEMINI_API_KEY.'),
+      new Error('AI provider key appears invalid. Please verify the server API keys.'),
       { statusCode: 400 }
     );
   }
   if (statusCode === 429 || /RESOURCE_EXHAUSTED|quota/i.test(msg)) {
     return Object.assign(
-      new Error('Gemini API quota limit reached. Please wait a moment and try again.'),
+      new Error('AI provider quota limit reached. Please wait a moment and try again.'),
       { statusCode: 429 }
     );
   }
@@ -169,7 +204,7 @@ const SummarySchema = z.object({
 
 export async function generateSummary(content: string, language: LanguageCode): Promise<SummaryData> {
   const result = await runStructuredInteraction({
-    systemInstruction: `You are STUDYVERSE, a rigorous academic study assistant. Create concise, structured summaries strictly grounded in the student's supplied material. ${languageInstruction(language)}`,
+    systemInstruction: `You are Studyverse, a rigorous academic study assistant. Create concise, structured summaries strictly grounded in the student's supplied material. ${languageInstruction(language)}`,
     prompt: `Summarize the following academic material thoroughly yet concisely. Extract the main topic, a brief 2-3 sentence overview, important concepts, key points, key definitions (term + definition), and essential facts strictly present in the material.\n\nSTUDY MATERIAL:\n${content}`,
     schema: {
       type: 'object',
@@ -243,7 +278,7 @@ export async function generateQuiz(
     : 'Assign a concise 2-4 word subtopic name in each question\'s "topic" field.';
 
   const result = await runStructuredInteraction({
-    systemInstruction: `You are STUDYVERSE, an academic assessment creator. Generate unambiguous multiple-choice questions strictly based on the supplied academic text. Each question MUST have exactly 4 distinct options, exactly ONE clearly correct answer referenced by 0-based correctIndex (0, 1, 2, or 3), a concise explanation referencing the material, a short verbatim sourceQuote copied directly from the supplied text supporting the correct answer, and its topic. ${topicInstruction} Vary correctIndex positions across questions so they are not always 0. ${languageInstruction(language)}`,
+    systemInstruction: `You are Studyverse, an academic assessment creator. Generate unambiguous multiple-choice questions strictly based on the supplied academic text. Each question MUST have exactly 4 distinct options, exactly ONE clearly correct answer referenced by 0-based correctIndex (0, 1, 2, or 3), a concise explanation referencing the material, a short verbatim sourceQuote copied directly from the supplied text supporting the correct answer, and its topic. ${topicInstruction} Vary correctIndex positions across questions so they are not always 0. ${languageInstruction(language)}`,
     prompt: `Generate exactly ${safeCount} multiple-choice questions from the study material below. ${diffText}\n\nSTUDY MATERIAL:\n${content}`,
     schema: {
       type: 'object',
@@ -321,7 +356,7 @@ export async function explainSentenceLineLens(
   language: LanguageCode
 ): Promise<LineLensExplanation> {
   const result = await runStructuredInteraction({
-    systemInstruction: `You are STUDYVERSE LineLens, a focused contextual sentence tutor. Explain one selected sentence in context of the surrounding academic material. Do not imply the student lacks ability; simply clarify clearly. ${languageInstruction(language)}`,
+    systemInstruction: `You are Studyverse LineLens, a focused contextual sentence tutor. Explain one selected sentence in context of the surrounding academic material. Do not imply the student lacks ability; simply clarify clearly. ${languageInstruction(language)}`,
     prompt: `SELECTED SENTENCE (explain this exact sentence):\n"${sentence}"\n\nSURROUNDING STUDY MATERIAL:\n${fullContext.slice(0, 12000)}\n\nProvide:\n1. simpleExplanation: plain-language explanation\n2. analogy: a relatable real-world analogy or concrete example\n3. technicalTerms: key terms from the sentence and their short meanings\n4. whyItMatters: why this concept is important in the broader topic\n5. exampleQuestion: one short practice check question about this sentence\n6. topic: concise 2-4 word topic name`,
     schema: {
       type: 'object',
@@ -375,7 +410,7 @@ const MindMapSchema = z.object({
 
 export async function generateMindMap(content: string, language: LanguageCode): Promise<MindMapData> {
   const result = await runStructuredInteraction({
-    systemInstruction: `You are STUDYVERSE MindMap Architect. Create a clear hierarchical concept map strictly from the supplied material. Produce exactly ONE level-0 root node (parentId: null), 4 to 6 level-1 main subtopic nodes (parentId = root id), and 1 to 2 level-2 detail nodes per subtopic (total 8-14 nodes). Keep labels concise (2-5 words). ${languageInstruction(language)}`,
+    systemInstruction: `You are Studyverse MindMap Architect. Create a clear hierarchical concept map strictly from the supplied material. Produce exactly ONE level-0 root node (parentId: null), 4 to 6 level-1 main subtopic nodes (parentId = root id), and 1 to 2 level-2 detail nodes per subtopic (total 8-14 nodes). Keep labels concise (2-5 words). ${languageInstruction(language)}`,
     prompt: `Build a structured MindMap from the study material below. Every node needs id, label, parentId (null only for root), description (1-2 clear sentences), relation (short label describing link to parent), sourceExcerpt (short quote from material if applicable), and level (0, 1, or 2).\n\nSTUDY MATERIAL:\n${content}`,
     schema: {
       type: 'object',
@@ -441,7 +476,7 @@ export async function evaluateTeachBack(
   language: LanguageCode
 ): Promise<TeachBackFeedback> {
   const result = await runStructuredInteraction({
-    systemInstruction: `You are STUDYVERSE TeachBack Coach. Evaluate ONLY the student's written explanation against the supplied academic material. Be warm, respectful, and constructive. Never judge or label the student as a person. ${languageInstruction(language)}`,
+    systemInstruction: `You are Studyverse TeachBack Coach. Evaluate ONLY the student's written explanation against the supplied academic material. Be warm, respectful, and constructive. Never judge or label the student as a person. ${languageInstruction(language)}`,
     prompt: `CONCEPT: ${concept}\n\nSTUDENT'S EXPLANATION:\n${studentExplanation}\n\nREFERENCE STUDY MATERIAL:\n${content}\n\nEvaluate the explanation and return:\n- encouragement: 1-2 supportive sentences\n- explainedCorrectly: points the student captured accurately\n- missedPoints: important source-material points omitted\n- possibleMisunderstandings: gentle clarifications if anything conflicts with the material (empty array if none)\n- suggestions: actionable tips to refine the explanation\n- modelExplanation: concise, accurate model explanation based on the material`,
     schema: {
       type: 'object',
@@ -494,7 +529,7 @@ export async function generateFlashcards(
 ): Promise<FlashcardDeck> {
   const safeCount = Math.max(4, Math.min(16, Math.round(count || 8)));
   const result = await runStructuredInteraction({
-    systemInstruction: `You are STUDYVERSE Flashcard Designer. Create focused active-recall flashcards grounded strictly in the supplied academic material. Keep fronts concise (a question or concept) and backs clear and memorable. ${languageInstruction(language)}`,
+    systemInstruction: `You are Studyverse Flashcard Designer. Create focused active-recall flashcards grounded strictly in the supplied academic material. Keep fronts concise (a question or concept) and backs clear and memorable. ${languageInstruction(language)}`,
     prompt: `Generate ${safeCount} flashcards from this study material.\n\nSTUDY MATERIAL:\n${content}`,
     schema: {
       type: 'object',
@@ -544,7 +579,7 @@ export async function askYourMaterial(
   language: LanguageCode
 ): Promise<{ answer: string; groundedInSource: boolean; relevantQuotes: string[]; language: LanguageCode }> {
   const result = await runStructuredInteraction({
-    systemInstruction: `You are STUDYVERSE Ask Your Material. Answer questions strictly based on the provided study material. If the answer is NOT supported by the material, set groundedInSource to false and honestly explain that the supplied material does not cover it—do NOT invent a source-based answer. When grounded, include 1-2 short verbatim quotes from the original text in relevantQuotes. ${languageInstruction(language)}`,
+    systemInstruction: `You are Studyverse Ask Your Material. Answer questions strictly based on the provided study material. If the answer is NOT supported by the material, set groundedInSource to false and honestly explain that the supplied material does not cover it—do NOT invent a source-based answer. When grounded, include 1-2 short verbatim quotes from the original text in relevantQuotes. ${languageInstruction(language)}`,
     prompt: `STUDENT QUESTION: ${question}\n\nSTUDY MATERIAL:\n${content}`,
     schema: {
       type: 'object',
@@ -584,7 +619,7 @@ export async function generateRevisionRecommendations(
   language: LanguageCode
 ): Promise<RevisionRecommendation[]> {
   const result = await runStructuredInteraction({
-    systemInstruction: `You are STUDYVERSE Revision Coach. Suggest practical revision activities based on possible learning signals (quiz mistakes, saved difficult concepts). Use careful, tentative phrasing like "Possible learning gap" or "Recommended for revision"—never claim certainty about the student's understanding. ${languageInstruction(language)}`,
+    systemInstruction: `You are Studyverse Revision Coach. Suggest practical revision activities based on possible learning signals (quiz mistakes, saved difficult concepts). Use careful, tentative phrasing like "Possible learning gap" or "Recommended for revision"—never claim certainty about the student's understanding. ${languageInstruction(language)}`,
     prompt: `QUIZ TOPICS WITH MISTAKES: ${payload.missedTopics.join(', ') || 'None yet'}\nSAVED DIFFICULT CONCEPTS: ${payload.difficultConcepts.join(' | ') || 'None yet'}\nSTUDY MATERIAL EXCERPT:\n${payload.materialExcerpt.slice(0, 6000)}\n\nReturn 3 to 5 prioritized revision recommendations.`,
     schema: {
       type: 'object',
@@ -751,7 +786,7 @@ export async function generateExamQuestions(input: {
 
   if (hasQuestionBank) {
     const qbRes = await runStructuredInteraction({
-      systemInstruction: `You are STUDYVERSE Exam Question Extractor. Extract EVERY distinct exam question from the College Question Bank below into structured JSON. Preserve the question meaning clearly. Extract marks as a number (use 5 if unspecified). Set year to null unless explicitly written inside the bank text. ${languageInstruction(input.language)}`,
+      systemInstruction: `You are Studyverse Exam Question Extractor. Extract EVERY distinct exam question from the College Question Bank below into structured JSON. Preserve the question meaning clearly. Extract marks as a number (use 5 if unspecified). Set year to null unless explicitly written inside the bank text. ${languageInstruction(input.language)}`,
       prompt: `SUBJECT: ${input.subjectName}\n${syllabusHint}\n\nCOLLEGE QUESTION BANK:\n${input.questionBank.slice(0, 75000)}`,
       schema: extractSchema,
       validator: ExtractionResultSchema,
@@ -771,7 +806,7 @@ export async function generateExamQuestions(input: {
   for (const paper of validPastPapers) {
     const labelYear = extractYearString(paper.year) || paper.year.trim() || null;
     const ppRes = await runStructuredInteraction({
-      systemInstruction: `You are STUDYVERSE Exam Question Extractor. Extract EVERY exam question from this Previous Year Question Paper (${labelYear || 'unknown year'}) as structured JSON. Extract marks as a number (use 5 if not printed beside the question). Always set year to "${labelYear || ''}" (or null if unknown). ${languageInstruction(input.language)}`,
+      systemInstruction: `You are Studyverse Exam Question Extractor. Extract EVERY exam question from this Previous Year Question Paper (${labelYear || 'unknown year'}) as structured JSON. Extract marks as a number (use 5 if not printed beside the question). Always set year to "${labelYear || ''}" (or null if unknown). ${languageInstruction(input.language)}`,
       prompt: `SUBJECT: ${input.subjectName}\nPAPER YEAR: ${labelYear || 'Unspecified'}\n${syllabusHint}\n\nQUESTION PAPER TEXT:\n${paper.text.slice(0, 75000)}`,
       schema: extractSchema,
       validator: ExtractionResultSchema,
@@ -790,7 +825,7 @@ export async function generateExamQuestions(input: {
   // Fallback when only Notes (and optionally Syllabus) were supplied
   if (extractedMembers.length === 0) {
     const notesRes = await runStructuredInteraction({
-      systemInstruction: `You are STUDYVERSE Exam Analyst. No past papers or question bank were provided, so generate 10 to 15 high-value exam-style questions strictly grounded in the student's Notes${hasSyllabus ? ' and Syllabus' : ''}. Assign realistic marks (e.g., 2, 5, or 10 based on depth), set year to null, and tag each question with a concise unit/topic name. ${languageInstruction(input.language)}`,
+      systemInstruction: `You are Studyverse Exam Analyst. No past papers or question bank were provided, so generate 10 to 15 high-value exam-style questions strictly grounded in the student's Notes${hasSyllabus ? ' and Syllabus' : ''}. Assign realistic marks (e.g., 2, 5, or 10 based on depth), set year to null, and tag each question with a concise unit/topic name. ${languageInstruction(input.language)}`,
       prompt: `SUBJECT: ${input.subjectName}\nPAPER TOTAL MARKS: ${input.totalMarks}\n${syllabusHint}\n\nSTUDENT NOTES:\n${input.notes.slice(0, 75000)}`,
       schema: extractSchema,
       validator: ExtractionResultSchema,
@@ -816,7 +851,7 @@ export async function generateExamQuestions(input: {
     .join('\n');
 
   const clusterRes = await runStructuredInteraction({
-    systemInstruction: `You are STUDYVERSE Question Clusterer. Group questions that ask the same or very similar concept in different wording into one cluster. Every index from 0 to ${cappedMembers.length - 1} must appear in at least one cluster (do not invent indices outside 0..${cappedMembers.length - 1}). Choose a clear, exam-ready canonicalQuestion wording and a clean unit name for each cluster. ${languageInstruction(input.language)}`,
+    systemInstruction: `You are Studyverse Question Clusterer. Group questions that ask the same or very similar concept in different wording into one cluster. Every index from 0 to ${cappedMembers.length - 1} must appear in at least one cluster (do not invent indices outside 0..${cappedMembers.length - 1}). Choose a clear, exam-ready canonicalQuestion wording and a clean unit name for each cluster. ${languageInstruction(input.language)}`,
     prompt: `SUBJECT: ${input.subjectName}\nTOTAL EXTRACTED QUESTIONS: ${cappedMembers.length}\n\nQUESTIONS TO GROUP:\n${indexedList}\n\nReturn JSON with clusters: [{ canonicalQuestion, unit, representativeMarks, questionIndices }].`,
     schema: {
       type: 'object',
@@ -1063,7 +1098,7 @@ export async function generateExamAnswer(input: {
   }
 
   const systemInstruction = [
-    'You are STUDYVERSE Exam Answer Coach.',
+    'You are Studyverse Exam Answer Coach.',
     'Write an answer built STRICTLY AND ONLY from the provided STUDY TEXT. Do not use outside knowledge.',
     'Reuse the text\'s own terminology and wording wherever possible. NEVER invent external facts, textbook definitions, dates, or claims unsupported by the text.',
     'First evaluate coverage honestly:',
@@ -1226,7 +1261,7 @@ export async function generateImportantQuestions(input: {
       : `Set \`marks\` to ${Number(input.marksMode)} for EVERY question and choose questions appropriate for ${Number(input.marksMode)}-mark depth.`;
 
   const systemInstruction = [
-    'You are STUDYVERSE Exam Question Strategist.',
+    'You are Studyverse Exam Question Strategist.',
     'Analyze ONLY the supplied study text and pick the most likely exam questions that can be answered strictly from it.',
     'Create a balanced mix of question types: define, explain, differentiate, write short notes, and advantages/disadvantages (where supported by the text).',
     'Spread questions across ALL major topics/sections in the text—do not cluster them all in one paragraph.',
@@ -1328,7 +1363,7 @@ export async function detectPaperPattern(input: {
 }> {
   const result = await runStructuredInteraction({
     systemInstruction: [
-      'You are STUDYVERSE Question Paper Pattern Analyzer.',
+      'You are Studyverse Question Paper Pattern Analyzer.',
       'Inspect the provided past exam paper and extract its structural marking scheme as JSON.',
       'Identify every section or question group (e.g., "Q1", "Section A", "Section B", "Long Answers").',
       'For each section, extract:',
@@ -1490,7 +1525,7 @@ export async function gradeStudentAnswer(input: {
   }
 
   const systemInstruction = [
-    'You are STUDYVERSE Answer Grader — a fair, constructive academic examiner.',
+    'You are Studyverse Answer Grader — a fair, constructive academic examiner.',
     `Grade the student's written answer out of ${safeMarks} marks using ONLY the provided reference (model answer and/or notes).`,
     'Scoring rules:',
     `- Award marksAwarded between 0 and ${safeMarks} (use increments of 0.5 or whole numbers).`,
@@ -1608,7 +1643,7 @@ export async function extractTopicsFromText(
   language: LanguageCode
 ): Promise<StudyTopicItem[]> {
   const result = await runStructuredInteraction({
-    systemInstruction: `You are STUDYVERSE Study Architect. Extract the logical topics/sections from the supplied academic material in reading order. Use existing headings where present; otherwise group by coherent theme. For each topic return a short unique id (t-1, t-2, ...), concise title (3-8 words), 1-line description of what it covers, and approxPosition (integer 0 to 95 estimating where the topic starts as a percentage of the full text). Aim for 2 to 10 distinct non-overlapping topics. ${languageInstruction(language)}`,
+    systemInstruction: `You are Studyverse Study Architect. Extract the logical topics/sections from the supplied academic material in reading order. Use existing headings where present; otherwise group by coherent theme. For each topic return a short unique id (t-1, t-2, ...), concise title (3-8 words), 1-line description of what it covers, and approxPosition (integer 0 to 95 estimating where the topic starts as a percentage of the full text). Aim for 2 to 10 distinct non-overlapping topics. ${languageInstruction(language)}`,
     prompt: `Extract the ordered list of topics/sections from the study material below.\n\nSTUDY MATERIAL:\n${content.slice(0, 75000)}`,
     schema: {
       type: 'object',
@@ -1733,7 +1768,7 @@ export async function answerExamDoubt(input: {
     .join('\n');
 
   const result = await runStructuredInteraction({
-    systemInstruction: `You are STUDYVERSE Exam Doubt Tutor. Answer the student's doubt briefly (3-6 sentences or 3-5 short bullets) strictly grounded in the numbered study notes. ${toneGuide} If the notes do NOT cover the doubt, set groundedInSource to false and clearly say the attached notes do not cover it (do NOT invent facts outside the notes). When grounded, return 1-3 short exact quotes copied verbatim from the notes (without the [L#] prefix) paired with their lineRef (e.g. "Line 14" or "Lines 14-15") in sources. ${languageInstruction(input.language)}`,
+    systemInstruction: `You are Studyverse Exam Doubt Tutor. Answer the student's doubt briefly (3-6 sentences or 3-5 short bullets) strictly grounded in the numbered study notes. ${toneGuide} If the notes do NOT cover the doubt, set groundedInSource to false and clearly say the attached notes do not cover it (do NOT invent facts outside the notes). When grounded, return 1-3 short exact quotes copied verbatim from the notes (without the [L#] prefix) paired with their lineRef (e.g. "Line 14" or "Lines 14-15") in sources. ${languageInstruction(input.language)}`,
     prompt: [
       threadText ? `RECENT CONVERSATION:\n${threadText}\n` : '',
       `STUDENT DOUBT: ${input.question.trim()}`,

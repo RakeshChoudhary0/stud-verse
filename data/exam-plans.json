@@ -1,0 +1,1038 @@
+[
+  {
+    "id": "569c4b5a-8bdc-46b5-9bc8-4972f40c54e4",
+    "anonymousSessionId": "sv_b90307408e8c41ac8f52626d862abbdd",
+    "subjectName": "System Design: From Requirements to Reliable Systems",
+    "examDate": "",
+    "createdAt": "2026-12-21T19:05:32.190Z",
+    "updatedAt": "2026-12-21T19:06:20.121Z",
+    "status": "active",
+    "sources": {
+      "notes": "\nWhat System Design Solves: System design turns a vague product idea into a clear architecture that stays fast, correct, and affordable as it grows.\nRequirements and Back-of-the-Envelope Numbers: Back-of-the-envelope math estimates traffic, storage, and bandwidth before you draw anything. Write every assumption down so another engineer can check it.\nCore Building Blocks: A client is the browser or app that sends requests. An API gateway receives each request, checks it, and routes it to the right service.\nScaling and Caching: Vertical scaling means a bigger machine. It is simple, but it hits a hard ceiling and creates one large failure point.\nData, Consistency, and Messaging: ACID transactions keep data correct under concurrent writes. Eventual consistency means replicas converge over time, not at the same instant.\nReliability Patterns: A single point of failure is a component whose outage stops the whole system. Add redundancy, health checks, and failover to remove it.\nCommon Designs: A URL shortener needs a key generator, a lookup table, and a cache because redirects are read-heavy.\nKEY TERMS\n\nWhat System Design Solves\nSystem design turns a vague product idea into a clear architecture that stays fast, correct, and affordable as it grows.\nRequirements and Back-of-the-Envelope Numbers\nBack-of-the-envelope math estimates traffic, storage, and bandwidth before you draw anything.\nCore Building Blocks\nA client is the browser or app that sends requests.\nScaling and Caching\nVertical scaling means a bigger machine.\nData, Consistency, and Messaging\nACID transactions keep data correct under concurrent writes.\nReliability Patterns\nA single point of failure is a component whose outage stops the whole system.\nROADMAP / SYLLABUS\n8 stages\n1\nWhat System Design Solves\nSystem design turns a vague product idea into a clear architecture that stays fast, correct, and affordable as it grows.\n2\nRequirements and Back-of-the-Envelope Numbers\nBack-of-the-envelope math estimates traffic, storage, and bandwidth before you draw anything. Write every assumption down so another engineer can che…\n3\nCore Building Blocks\nA client is the browser or app that sends requests. An API gateway receives each request, checks it, and routes it to the right service.\n4\nScaling and Caching\nVertical scaling means a bigger machine. It is simple, but it hits a hard ceiling and creates one large failure point.\n5\nData, Consistency, and Messaging\nACID transactions keep data correct under concurrent writes. Eventual consistency means replicas converge over time, not at the same instant.\n6\nReliability Patterns\nA single point of failure is a component whose outage stops the whole system. Add redundancy, health checks, and failover to remove it.\n7\nCommon Designs\nA URL shortener needs a key generator, a lookup table, and a cache because redirects are read-heavy.\n8\nInterview Method and Revision Checklist\nStep one: clarify requirements and scale numbers. Step two: sketch the API and data model. Step three: draw the box diagram. Step four: deep dive int…\nFallback (invalid_response): the AI reply was not valid JSON for the required schema. This study document was built by local rules, not by AI. Verify facts in a trusted source.\n\nWhat System Design Solves\nP-1\nINTUITION\nP-1\nSystem design turns a vague product idea into a clear architecture that stays fast, correct, and affordable as it grows.\nFAILURE STORY\nP-1\nNo failure story is stated in this source.\nDEFINITION AND MECHANISM\nP-1\nSystem design turns a vague product idea into a clear architecture that stays fast, correct, and affordable as it grows.\nEvery design starts with requirements. Functional requirements list what the system must do, such as letting a user shorten a URL. Non-functional requirements describe how well it must do it: latency, availability, scale, security, and cost.\nExample: A ticket booking site during a flash sale must sell the same seat to only one buyer. That is a correctness requirement under heavy load, not a feature.\nWORKED EXAMPLE\nP-1\nExample: A ticket booking site during a flash sale must sell the same seat to only one buyer. That is a correctness requirement under heavy load, not a feature.\nTRADE-OFFS\nP-1\nUSE\nSystem design turns a vague product idea into a clear architecture that stays fast, correct, and affordable as it grows.\nAVOID\nAvoid it when the assumptions in this lesson do not hold.\nFAILURE MODE\nThe result is wrong or slow when the input or the assumption changes.\nRequirements and Back-of-the-Envelope Numbers\nP-2\nINTUITION\nP-2\nBack-of-the-envelope math estimates traffic, storage, and bandwidth before you draw anything. Write every assumption down so another engineer can check it.\nFAILURE STORY\nP-2\nBack-of-the-envelope math estimates traffic, storage, and bandwidth before you draw anything. Write every assumption down so another engineer can check it.\nDEFINITION AND MECHANISM\nP-2\nBack-of-the-envelope math estimates traffic, storage, and bandwidth before you draw anything. Write every assumption down so another engineer can check it.\nLatency is the time one request takes from the user's point of view. Throughput is how many requests finish each second. A system can have high throughput and still feel slow when p99 latency is poor.\nA simple estimate chain: daily active users times actions per user gives requests per day; divide by about 86,400 to get average requests per second; multiply by two or three for peak traffic.\nExample: 10 million daily users each make 5 requests. That is 50 million requests per day, about 580 per second on average, and roughly 1,700 per second at peak.\nWORKED EXAMPLE\nP-2\nExample: 10 million daily users each make 5 requests. That is 50 million requests per day, about 580 per second on average, and roughly 1,700 per second at peak.\nTRADE-OFFS\nP-2\nUSE\nBack-of-the-envelope math estimates traffic, storage, and bandwidth before you draw anything. Write every assumption down so another engineer can check it.\nAVOID\nAvoid it when the assumptions in this lesson do not hold.\nFAILURE MODE\nBack-of-the-envelope math estimates traffic, storage, and bandwidth before you draw anything. Write every assumption down so another engineer can check it.\nCore Building Blocks\nP-3\nINTUITION\nP-3\nA client is the browser or app that sends requests. An API gateway receives each request, checks it, and routes it to the right service.\nFAILURE STORY\nP-3\nA load balancer spreads traffic across healthy server instances and removes failed ones from rotation. A service owns one business capability and its own data.\nDEFINITION AND MECHANISM\nP-3\nA client is the browser or app that sends requests. An API gateway receives each request, checks it, and routes it to the right service.\nA load balancer spreads traffic across healthy server instances and removes failed ones from rotation. A service owns one business capability and its own data.\nA cache stores hot data in fast memory to cut database reads. A message queue decouples producers from consumers so slow work happens later in the background.\nA relational database keeps durable state with transactions. Object storage holds files and large blobs outside the database, and a CDN caches static content close to users.\nExample: On a shopping home page, product listings come from a cache and a CDN. The order button writes to the database through a queue-backed service so a slow email step never blocks checkout.\nWORKED EXAMPLE\nP-3\nExample: On a shopping home page, product listings come from a cache and a CDN. The order button writes to the database through a queue-backed service so a slow email step never blocks checkout.\nTRADE-OFFS\nP-3\nUSE\nA client is the browser or app that sends requests. An API gateway receives each request, checks it, and routes it to the right service.\nAVOID\nAvoid it when the assumptions in this lesson do not hold.\nFAILURE MODE\nA load balancer spreads traffic across healthy server instances and removes failed ones from rotation. A service owns one business capability and its own data.\nD-1\nRequest Path in a Typical Web System\nLAYERS DIAGRAM\n\nClient / Browser\nEDGE\nCDN + Load Balancer\nEDGE\nAPI Gateway\nSERVICE\nStateless Services\nSERVICE\nCache (Redis)\nDATA\nPrimary DB + Replica\nDATA\nScaling and Caching\nP-4\nINTUITION\nP-4\nVertical scaling means a bigger machine. It is simple, but it hits a hard ceiling and creates one large failure point.\nFAILURE STORY\nP-4\nVertical scaling means a bigger machine. It is simple, but it hits a hard ceiling and creates one large failure point.\nDEFINITION AND MECHANISM\nP-4\nVertical scaling means a bigger machine. It is simple, but it hits a hard ceiling and creates one large failure point.\nHorizontal scaling adds more machines behind a load balancer. Stateless services scale easily because any instance can serve any request. Keep session state in a shared store such as Redis, never in one server's memory.\nA cache needs an expiry policy and an invalidation plan. Without both, users see stale data and no one knows why.\nSharding splits data across nodes by a partition key. Replication keeps copies of data to serve more reads and survive node failures.\nExample: A read-heavy product page serves most requests from cache. When a price changes, the write path deletes that cache key so the next read loads fresh data.\nWORKED EXAMPLE\nP-4\nExample: A read-heavy product page serves most requests from cache. When a price changes, the write path deletes that cache key so the next read loads fresh data.\nTRADE-OFFS\nP-4\nUSE\nVertical scaling means a bigger machine. It is simple, but it hits a hard ceiling and creates one large failure point.\nAVOID\nAvoid it when the assumptions in this lesson do not hold.\nFAILURE MODE\nVertical scaling means a bigger machine. It is simple, but it hits a hard ceiling and creates one large failure point.\nCODE\nP-4\nJS\nasync function getProduct(productId) {\n  const key = \"product:\" + productId;\n  const cached = await cache.get(key);\n  if (cached) return JSON.parse(cached);\n  const row = await db.findProduct(productId);\n  await cache.set(key, JSON.stringify(row), { EX: 300 });\n  return row;\n}\nINPUT\nproductId = 42\nOUTPUT\nproduct record, served from cache when present\nCOMPLEXITY\nOne O(1) cache lookup plus at most one database read\nData, Consistency, and Messaging\nP-5\nINTUITION\nP-5\nACID transactions keep data correct under concurrent writes. Eventual consistency means replicas converge over time, not at the same instant.\nFAILURE STORY\nP-5\nIdempotency keys make retried writes safe: the server recognizes a repeated request and returns the first result instead of creating a duplicate.\nDEFINITION AND MECHANISM\nP-5\nACID transactions keep data correct under concurrent writes. Eventual consistency means replicas converge over time, not at the same instant.\nThe CAP theorem says that during a network partition a distributed system must trade off consistency and availability. Partition tolerance itself is not optional.\nIdempotency keys make retried writes safe: the server recognizes a repeated request and returns the first result instead of creating a duplicate.\nExample: A payment API receives the same request twice after a network timeout. With a client order key, it returns the original order instead of charging the card twice.\nWORKED EXAMPLE\nP-5\nExample: A payment API receives the same request twice after a network timeout. With a client order key, it returns the original order instead of charging the card twice.\nTRADE-OFFS\nP-5\nUSE\nACID transactions keep data correct under concurrent writes. Eventual consistency means replicas converge over time, not at the same instant.\nAVOID\nAvoid it when the assumptions in this lesson do not hold.\nFAILURE MODE\nIdempotency keys make retried writes safe: the server recognizes a repeated request and returns the first result instead of creating a duplicate.\nCODE\nP-5\nJS\nasync function createOrder(clientOrderId, payload) {\n  const existing = await db.orders.findByKey(clientOrderId);\n  if (existing) return existing.id;\n  return db.orders.insert({ id: clientOrderId, amount: payload.amount });\n}\nINPUT\nclientOrderId = 'ord_123', payload = { amount: 499 }\nOUTPUT\nthe same order id on every retry\nCOMPLEXITY\nOne key lookup plus at most one insert\nReliability Patterns\nP-6\nINTUITION\nP-6\nA single point of failure is a component whose outage stops the whole system. Add redundancy, health checks, and failover to remove it.\nFAILURE STORY\nP-6\nA single point of failure is a component whose outage stops the whole system. Add redundancy, health checks, and failover to remove it.\nDEFINITION AND MECHANISM\nP-6\nA single point of failure is a component whose outage stops the whole system. Add redundancy, health checks, and failover to remove it.\nTimeouts stop one slow dependency from blocking every request. Retries need exponential backoff and jitter so clients do not hammer a recovering service.\nCircuit breakers stop calls to a failing service for a short time and let it recover. Graceful degradation keeps core features working when optional features fail.\nObservability uses logs, metrics, and traces together. Define SLIs and SLOs so the team agrees on what healthy means.\nExample: When the recommendation service times out, the product page still renders without recommendations. The core purchase path stays alive.\nWORKED EXAMPLE\nP-6\nExample: When the recommendation service times out, the product page still renders without recommendations. The core purchase path stays alive.\nTRADE-OFFS\nP-6\nUSE\nA single point of failure is a component whose outage stops the whole system. Add redundancy, health checks, and failover to remove it.\nAVOID\nAvoid it when the assumptions in this lesson do not hold.\nFAILURE MODE\nA single point of failure is a component whose outage stops the whole system. Add redundancy, health checks, and failover to remove it.\nCODE\nP-6\nJS\nasync function retryWithBackoff(task, attempts = 4) {\n  for (let i = 0; i < attempts; i++) {\n    try {\n      return await task();\n    } catch (err) {\n      if (i === attempts - 1) throw err;\n      const wait = 100 * 2 ** i + Math.random() * 100;\n      await new Promise((resolve) => setTimeout(resolve, wait));\n    }\n  }\n}\nINPUT\na dependency that fails for the first 3 attempts\nOUTPUT\nretries near 100 ms, 200 ms, and 400 ms plus random jitter\nCOMPLEXITY\nO(attempts) time; total wait stays inside the timeout budget\nD-2\nReliability Feedback Loop\nCYCLE DIAGRAM\n\nDetect\nDiagnose\nMitigate\nLearn\nImprove\nCommon Designs\nP-7\nINTUITION\nP-7\nA URL shortener needs a key generator, a lookup table, and a cache because redirects are read-heavy.\nFAILURE STORY\nP-7\nNo failure story is stated in this source.\nDEFINITION AND MECHANISM\nP-7\nA URL shortener needs a key generator, a lookup table, and a cache because redirects are read-heavy.\nA news feed chooses between fan-out on write, which is fast to read, and fan-out on read, which is cheaper for users with many followers.\nA chat service keeps persistent connections and orders messages per conversation. A file upload service uses pre-signed URLs and object storage.\nA payment flow needs idempotency, an audit trail, and strong consistency on balances.\nExample: A video app stores uploads in object storage, streams them through a CDN, and keeps only metadata in the database.\nWORKED EXAMPLE\nP-7\nExample: A video app stores uploads in object storage, streams them through a CDN, and keeps only metadata in the database.\nTRADE-OFFS\nP-7\nUSE\nA URL shortener needs a key generator, a lookup table, and a cache because redirects are read-heavy.\nAVOID\nAvoid it when the assumptions in this lesson do not hold.\nFAILURE MODE\nThe result is wrong or slow when the input or the assumption changes.\nInterview Method and Revision Checklist\nP-8\nINTUITION\nP-8\nStep one: clarify requirements and scale numbers. Step two: sketch the API and data model. Step three: draw the box diagram. Step four: deep dive into one or two bottlenecks. Step five: state trade-offs, failure modes, and monitoring.\nFAILURE STORY\nP-8\nStep one: clarify requirements and scale numbers. Step two: sketch the API and data model. Step three: draw the box diagram. Step four: deep dive into one or two bottlenecks. Step five: state trade-offs, failure modes, and monitoring.\nDEFINITION AND MECHANISM\nP-8\nStep one: clarify requirements and scale numbers. Step two: sketch the API and data model. Step three: draw the box diagram. Step four: deep dive into one or two bottlenecks. Step five: state trade-offs, failure modes, and monitoring.\nA strong answer names trade-offs, not only components. Say what you would measure and what you would change when the numbers grow ten times.\nExample: When asked to scale a read-heavy API, answer in order: cache repeated reads, add read replicas, fix slow queries, then shard only if writes also grow.\nWORKED EXAMPLE\nP-8\nExample: When asked to scale a read-heavy API, answer in order: cache repeated reads, add read replicas, fix slow queries, then shard only if writes also grow.\nTRADE-OFFS\nP-8\nUSE\nStep one: clarify requirements and scale numbers. Step two: sketch the API and data model. Step three: draw the box diagram. Step four: deep dive into one or two bottlenecks.\nAVOID\nAvoid it when the assumptions in this lesson do not hold.\nFAILURE MODE\nStep one: clarify requirements and scale numbers. Step two: sketch the API and data model. Step three: draw the box diagram. Step four: deep dive into one or two bottlenecks.\nNote: AI-generated notes can contain errors. Verify critical facts against your course material.\nAI-generated study aid; verify critical details and may contain errors.",
+      "syllabus": "",
+      "questionBank": "",
+      "pastPapers": [],
+      "totalMarks": 100
+    },
+    "questions": {
+      "subjectName": "System Design: From Requirements to Reliable Systems",
+      "examDate": "",
+      "paperTotalMarks": 100,
+      "usedPastPapers": false,
+      "hasQuestionBank": false,
+      "hasSyllabus": false,
+      "rankingNote": "No past papers were provided, so questions are ranked by syllabus coverage and marks instead.",
+      "totalExtracted": 15,
+      "units": [
+        "Back-of-the-Envelope Numbers",
+        "Common Designs",
+        "Core Building Blocks",
+        "Data and Consistency",
+        "Interview Method",
+        "Reliability Patterns",
+        "Scaling and Caching",
+        "System Design Basics"
+      ],
+      "clusters": [
+        {
+          "id": "ec-15",
+          "question": "List the five steps of the system design interview method and explain the recommended order of steps when scaling a read-heavy API.",
+          "unit": "Interview Method",
+          "marks": 11,
+          "totalMarks": 11,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 3.7,
+          "tag": "must",
+          "evidenceLine": "From your notes - 11 marks",
+          "members": [
+            {
+              "text": "List the five steps of the system design interview method and explain the recommended order of steps when scaling a read-heavy API.",
+              "marks": 11,
+              "year": null,
+              "source": "notes",
+              "unit": "Interview Method"
+            }
+          ]
+        },
+        {
+          "id": "ec-4",
+          "question": "Describe the roles of an API gateway, load balancer, cache, and message queue in a typical web system request path.",
+          "unit": "Core Building Blocks",
+          "marks": 10,
+          "totalMarks": 10,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 3.5,
+          "tag": "must",
+          "evidenceLine": "From your notes - 10 marks",
+          "members": [
+            {
+              "text": "Describe the roles of an API gateway, a load balancer, a cache, and a message queue in a typical web system request path.",
+              "marks": 10,
+              "year": null,
+              "source": "notes",
+              "unit": "Core Building Blocks"
+            }
+          ]
+        },
+        {
+          "id": "ec-6",
+          "question": "Compare vertical and horizontal scaling, explain why stateless services scale easily, and state where session state should be stored.",
+          "unit": "Scaling and Caching",
+          "marks": 10,
+          "totalMarks": 10,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 3.5,
+          "tag": "must",
+          "evidenceLine": "From your notes - 10 marks",
+          "members": [
+            {
+              "text": "Compare vertical scaling and horizontal scaling. Explain why stateless services scale easily and where session state should be stored instead of server memory.",
+              "marks": 10,
+              "year": null,
+              "source": "notes",
+              "unit": "Scaling and Caching"
+            }
+          ]
+        },
+        {
+          "id": "ec-9",
+          "question": "Contrast ACID transactions with eventual consistency, and explain the CAP theorem trade-off during a network partition.",
+          "unit": "Data and Consistency",
+          "marks": 10,
+          "totalMarks": 10,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 3.5,
+          "tag": "must",
+          "evidenceLine": "From your notes - 10 marks",
+          "members": [
+            {
+              "text": "Contrast ACID transactions with eventual consistency, and explain the trade-off described by the CAP theorem during a network partition.",
+              "marks": 10,
+              "year": null,
+              "source": "notes",
+              "unit": "Data and Consistency"
+            }
+          ]
+        },
+        {
+          "id": "ec-12",
+          "question": "Explain how timeouts, retries with exponential backoff and jitter, circuit breakers, and graceful degradation work together to improve reliability.",
+          "unit": "Reliability Patterns",
+          "marks": 10,
+          "totalMarks": 10,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 3.5,
+          "tag": "must",
+          "evidenceLine": "From your notes - 10 marks",
+          "members": [
+            {
+              "text": "Explain how timeouts, retries with exponential backoff and jitter, circuit breakers, and graceful degradation work together to improve system reliability.",
+              "marks": 10,
+              "year": null,
+              "source": "notes",
+              "unit": "Reliability Patterns"
+            }
+          ]
+        },
+        {
+          "id": "ec-14",
+          "question": "Outline the key architectural components and trade-offs for common systems: URL shortener, news feed, chat service, file upload service, and payment flow.",
+          "unit": "Common Designs",
+          "marks": 10,
+          "totalMarks": 10,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 3.5,
+          "tag": "should",
+          "evidenceLine": "From your notes - 10 marks",
+          "members": [
+            {
+              "text": "Outline the key architectural components and trade-offs for a URL shortener, a news feed, a chat service, a file upload service, and a payment flow.",
+              "marks": 10,
+              "year": null,
+              "source": "notes",
+              "unit": "Common Designs"
+            }
+          ]
+        },
+        {
+          "id": "ec-1",
+          "question": "Distinguish between functional and non-functional requirements in system design, and give an example of a correctness requirement under heavy load.",
+          "unit": "System Design Basics",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "should",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Distinguish between functional and non-functional requirements in system design, and give an example of a correctness requirement under heavy load.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "System Design Basics"
+            }
+          ]
+        },
+        {
+          "id": "ec-2",
+          "question": "Explain the difference between latency and throughput, and why a system with high throughput can still feel slow to users.",
+          "unit": "Back-of-the-Envelope Numbers",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "should",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Explain the difference between latency and throughput. Why can a system with high throughput still feel slow to users?",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Back-of-the-Envelope Numbers"
+            }
+          ]
+        },
+        {
+          "id": "ec-3",
+          "question": "Given daily active users and requests per user per day, calculate the average and estimated peak requests per second with stated assumptions.",
+          "unit": "Back-of-the-Envelope Numbers",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "should",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Given 10 million daily active users who each make 5 requests per day, calculate the average requests per second and the estimated peak requests per second. State your assumptions clearly.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Back-of-the-Envelope Numbers"
+            }
+          ]
+        },
+        {
+          "id": "ec-5",
+          "question": "Why should a shopping application use a cache and a CDN for product listings while routing order placement through a queue-backed service?",
+          "unit": "Core Building Blocks",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "should",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Why should a shopping application use a cache and a CDN for product listings while routing order placement through a queue-backed service?",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Core Building Blocks"
+            }
+          ]
+        },
+        {
+          "id": "ec-7",
+          "question": "What two policies does a cache need to prevent stale data, and how does a read-heavy product page handle a price change?",
+          "unit": "Scaling and Caching",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "should",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "What two policies does a cache need to prevent users from seeing stale data? Illustrate how a read-heavy product page handles a price change.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Scaling and Caching"
+            }
+          ]
+        },
+        {
+          "id": "ec-10",
+          "question": "What is an idempotency key, and how does it prevent duplicate charges in a payment API after a network timeout?",
+          "unit": "Data and Consistency",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "if_time",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "What is an idempotency key, and how does it prevent duplicate charges in a payment API after a network timeout?",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Data and Consistency"
+            }
+          ]
+        },
+        {
+          "id": "ec-13",
+          "question": "What are the three components of observability, and why should a team define SLIs and SLOs?",
+          "unit": "Reliability Patterns",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "if_time",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "What are the three components of observability mentioned in the notes, and why should a team define SLIs and SLOs?",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Reliability Patterns"
+            }
+          ]
+        },
+        {
+          "id": "ec-8",
+          "question": "Define sharding and replication, and explain the primary purpose of each in distributed data systems.",
+          "unit": "Scaling and Caching",
+          "marks": 2,
+          "totalMarks": 2,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 1.9,
+          "tag": "if_time",
+          "evidenceLine": "From your notes - 2 marks",
+          "members": [
+            {
+              "text": "Define sharding and replication, and explain the primary purpose of each in distributed data systems.",
+              "marks": 2,
+              "year": null,
+              "source": "notes",
+              "unit": "Scaling and Caching"
+            }
+          ]
+        },
+        {
+          "id": "ec-11",
+          "question": "Define a single point of failure and list three measures used to remove it from a system.",
+          "unit": "Reliability Patterns",
+          "marks": 2,
+          "totalMarks": 2,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 1.9,
+          "tag": "if_time",
+          "evidenceLine": "From your notes - 2 marks",
+          "members": [
+            {
+              "text": "Define a single point of failure and list three measures used to remove it from a system.",
+              "marks": 2,
+              "year": null,
+              "source": "notes",
+              "unit": "Reliability Patterns"
+            }
+          ]
+        }
+      ],
+      "language": "en",
+      "generatedAt": "2026-12-21T19:05:32.185Z"
+    },
+    "answers": {
+      "ec-15::en": {
+        "questionId": "ec-15",
+        "question": "List the five steps of the system design interview method and explain the recommended order of steps when scaling a read-heavy API.",
+        "marks": 11,
+        "coverage": "full",
+        "missingParts": [],
+        "formatType": "long_essay",
+        "intro": "The system design interview method follows a structured five-step process to turn a vague idea into a clear architecture while addressing scale and reliability. When specifically asked to scale a read-heavy API, the method recommends applying targeted optimizations in a specific order before introducing complex sharding.",
+        "sections": [
+          {
+            "heading": "Steps One to Three: Requirements, Model, and Diagram",
+            "content": "The first three steps establish the scope, structure, and high-level layout of the system.",
+            "points": [
+              "Step one: clarify requirements and scale numbers.",
+              "Step two: sketch the API and data model.",
+              "Step three: draw the box diagram."
+            ],
+            "sourceQuote": "Step one: clarify requirements and scale numbers. Step two: sketch the API and data model. Step three: draw the box diagram."
+          },
+          {
+            "heading": "Steps Four and Five: Deep Dive and Trade-offs",
+            "content": "The final two steps focus on solving critical bottlenecks and evaluating the design's operational health.",
+            "points": [
+              "Step four: deep dive into one or two bottlenecks.",
+              "Step five: state trade-offs, failure modes, and monitoring.",
+              "A strong answer names trade-offs, not only components, and states what you would measure and change when numbers grow ten times."
+            ],
+            "sourceQuote": "Step four: deep dive into one or two bottlenecks. Step five: state trade-offs, failure modes, and monitoring."
+          },
+          {
+            "heading": "Recommended Order for Scaling a Read-Heavy API",
+            "content": "To handle heavy read traffic effectively, apply scaling techniques in a progressive sequence.",
+            "points": [
+              "First, cache repeated reads (a cache stores hot data in fast memory to cut database reads).",
+              "Second, add read replicas (replication keeps copies of data to serve more reads and survive node failures).",
+              "Third, fix slow queries.",
+              "Fourth, shard only if writes also grow (sharding splits data across nodes by a partition key)."
+            ],
+            "sourceQuote": "When asked to scale a read-heavy API, answer in order: cache repeated reads, add read replicas, fix slow queries, then shard only if writes also grow."
+          },
+          {
+            "heading": "Cache Management and Supporting Concepts",
+            "content": "When implementing caching and scaling, a few core practices keep the system reliable and accurate.",
+            "points": [
+              "A cache needs an expiry policy and an invalidation plan so users do not see stale data.",
+              "Stateless services scale easily horizontally because any instance can serve any request.",
+              "Observability uses logs, metrics, and traces together, with defined SLIs and SLOs."
+            ],
+            "sourceQuote": "A cache needs an expiry policy and an invalidation plan. Without both, users see stale data and no one knows why."
+          }
+        ],
+        "diagramText": "Interview Method: [1. Clarify requirements & scale] -> [2. Sketch API & data model] -> [3. Draw box diagram] -> [4. Deep dive bottlenecks] -> [5. Trade-offs, failures, monitoring] || Read-Heavy Scaling Order: [Cache repeated reads] -> [Add read replicas] -> [Fix slow queries] -> [Shard (only if writes also grow)]",
+        "table": {
+          "caption": "Summary of the Five Interview Steps and Read-Heavy Scaling Order",
+          "headers": [
+            "Sequence",
+            "Interview Method Step",
+            "Read-Heavy API Scaling Step"
+          ],
+          "rows": [
+            [
+              "1",
+              "Clarify requirements and scale numbers",
+              "Cache repeated reads"
+            ],
+            [
+              "2",
+              "Sketch the API and data model",
+              "Add read replicas"
+            ],
+            [
+              "3",
+              "Draw the box diagram",
+              "Fix slow queries"
+            ],
+            [
+              "4",
+              "Deep dive into one or two bottlenecks",
+              "Shard only if writes also grow"
+            ],
+            [
+              "5",
+              "State trade-offs, failure modes, and monitoring",
+              "N/A"
+            ]
+          ]
+        },
+        "example": "A read-heavy product page serves most requests from cache. When a price changes, the write path deletes that cache key so the next read loads fresh data.",
+        "conclusion": "Following the five-step interview method ensures you systematically cover requirements, architecture, bottlenecks, and trade-offs. When scaling a read-heavy API, prioritize caching, read replicas, and query fixes before resorting to sharding.",
+        "sourceQuote": "Step one: clarify requirements and scale numbers. Step two: sketch the API and data model. Step three: draw the box diagram. Step four: deep dive into one or two bottlenecks. Step five: state trade-offs, failure modes, and monitoring.",
+        "language": "en",
+        "generatedAt": "2026-12-21T19:06:20.119Z"
+      }
+    },
+    "studyStatus": {},
+    "dailyPlan": {
+      "daysLeft": 7,
+      "hasExamDate": false,
+      "triageMode": false,
+      "replanned": false,
+      "dailyMarkTarget": 40,
+      "days": [
+        {
+          "dayNumber": 1,
+          "date": "2026-12-22",
+          "isRevisionDay": false,
+          "questions": [
+            {
+              "id": "ec-15",
+              "question": "List the five steps of the system design interview method and explain the recommended order of steps when scaling a read-heavy API.",
+              "unit": "Interview Method",
+              "marks": 11,
+              "totalMarks": 11,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 3.7,
+              "tag": "must",
+              "evidenceLine": "From your notes - 11 marks",
+              "members": [
+                {
+                  "text": "List the five steps of the system design interview method and explain the recommended order of steps when scaling a read-heavy API.",
+                  "marks": 11,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Interview Method"
+                }
+              ]
+            },
+            {
+              "id": "ec-4",
+              "question": "Describe the roles of an API gateway, load balancer, cache, and message queue in a typical web system request path.",
+              "unit": "Core Building Blocks",
+              "marks": 10,
+              "totalMarks": 10,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 3.5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 10 marks",
+              "members": [
+                {
+                  "text": "Describe the roles of an API gateway, a load balancer, a cache, and a message queue in a typical web system request path.",
+                  "marks": 10,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Core Building Blocks"
+                }
+              ]
+            },
+            {
+              "id": "ec-9",
+              "question": "Contrast ACID transactions with eventual consistency, and explain the CAP theorem trade-off during a network partition.",
+              "unit": "Data and Consistency",
+              "marks": 10,
+              "totalMarks": 10,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 3.5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 10 marks",
+              "members": [
+                {
+                  "text": "Contrast ACID transactions with eventual consistency, and explain the trade-off described by the CAP theorem during a network partition.",
+                  "marks": 10,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Data and Consistency"
+                }
+              ]
+            },
+            {
+              "id": "ec-12",
+              "question": "Explain how timeouts, retries with exponential backoff and jitter, circuit breakers, and graceful degradation work together to improve reliability.",
+              "unit": "Reliability Patterns",
+              "marks": 10,
+              "totalMarks": 10,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 3.5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 10 marks",
+              "members": [
+                {
+                  "text": "Explain how timeouts, retries with exponential backoff and jitter, circuit breakers, and graceful degradation work together to improve system reliability.",
+                  "marks": 10,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Reliability Patterns"
+                }
+              ]
+            }
+          ],
+          "totalMarks": 41,
+          "estimatedMinutes": 164
+        },
+        {
+          "dayNumber": 2,
+          "date": "2026-12-23",
+          "isRevisionDay": false,
+          "questions": [
+            {
+              "id": "ec-6",
+              "question": "Compare vertical and horizontal scaling, explain why stateless services scale easily, and state where session state should be stored.",
+              "unit": "Scaling and Caching",
+              "marks": 10,
+              "totalMarks": 10,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 3.5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 10 marks",
+              "members": [
+                {
+                  "text": "Compare vertical scaling and horizontal scaling. Explain why stateless services scale easily and where session state should be stored instead of server memory.",
+                  "marks": 10,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Scaling and Caching"
+                }
+              ]
+            },
+            {
+              "id": "ec-5",
+              "question": "Why should a shopping application use a cache and a CDN for product listings while routing order placement through a queue-backed service?",
+              "unit": "Core Building Blocks",
+              "marks": 5,
+              "totalMarks": 5,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 2.5,
+              "tag": "should",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "Why should a shopping application use a cache and a CDN for product listings while routing order placement through a queue-backed service?",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Core Building Blocks"
+                }
+              ]
+            },
+            {
+              "id": "ec-7",
+              "question": "What two policies does a cache need to prevent stale data, and how does a read-heavy product page handle a price change?",
+              "unit": "Scaling and Caching",
+              "marks": 5,
+              "totalMarks": 5,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 2.5,
+              "tag": "should",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "What two policies does a cache need to prevent users from seeing stale data? Illustrate how a read-heavy product page handles a price change.",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Scaling and Caching"
+                }
+              ]
+            },
+            {
+              "id": "ec-2",
+              "question": "Explain the difference between latency and throughput, and why a system with high throughput can still feel slow to users.",
+              "unit": "Back-of-the-Envelope Numbers",
+              "marks": 5,
+              "totalMarks": 5,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 2.5,
+              "tag": "should",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "Explain the difference between latency and throughput. Why can a system with high throughput still feel slow to users?",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Back-of-the-Envelope Numbers"
+                }
+              ]
+            },
+            {
+              "id": "ec-3",
+              "question": "Given daily active users and requests per user per day, calculate the average and estimated peak requests per second with stated assumptions.",
+              "unit": "Back-of-the-Envelope Numbers",
+              "marks": 5,
+              "totalMarks": 5,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 2.5,
+              "tag": "should",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "Given 10 million daily active users who each make 5 requests per day, calculate the average requests per second and the estimated peak requests per second. State your assumptions clearly.",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Back-of-the-Envelope Numbers"
+                }
+              ]
+            },
+            {
+              "id": "ec-14",
+              "question": "Outline the key architectural components and trade-offs for common systems: URL shortener, news feed, chat service, file upload service, and payment flow.",
+              "unit": "Common Designs",
+              "marks": 10,
+              "totalMarks": 10,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 3.5,
+              "tag": "should",
+              "evidenceLine": "From your notes - 10 marks",
+              "members": [
+                {
+                  "text": "Outline the key architectural components and trade-offs for a URL shortener, a news feed, a chat service, a file upload service, and a payment flow.",
+                  "marks": 10,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Common Designs"
+                }
+              ]
+            }
+          ],
+          "totalMarks": 40,
+          "estimatedMinutes": 160
+        },
+        {
+          "dayNumber": 3,
+          "date": "2026-12-24",
+          "isRevisionDay": false,
+          "questions": [
+            {
+              "id": "ec-1",
+              "question": "Distinguish between functional and non-functional requirements in system design, and give an example of a correctness requirement under heavy load.",
+              "unit": "System Design Basics",
+              "marks": 5,
+              "totalMarks": 5,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 2.5,
+              "tag": "should",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "Distinguish between functional and non-functional requirements in system design, and give an example of a correctness requirement under heavy load.",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "System Design Basics"
+                }
+              ]
+            },
+            {
+              "id": "ec-10",
+              "question": "What is an idempotency key, and how does it prevent duplicate charges in a payment API after a network timeout?",
+              "unit": "Data and Consistency",
+              "marks": 5,
+              "totalMarks": 5,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 2.5,
+              "tag": "if_time",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "What is an idempotency key, and how does it prevent duplicate charges in a payment API after a network timeout?",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Data and Consistency"
+                }
+              ]
+            },
+            {
+              "id": "ec-13",
+              "question": "What are the three components of observability, and why should a team define SLIs and SLOs?",
+              "unit": "Reliability Patterns",
+              "marks": 5,
+              "totalMarks": 5,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 2.5,
+              "tag": "if_time",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "What are the three components of observability mentioned in the notes, and why should a team define SLIs and SLOs?",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Reliability Patterns"
+                }
+              ]
+            },
+            {
+              "id": "ec-11",
+              "question": "Define a single point of failure and list three measures used to remove it from a system.",
+              "unit": "Reliability Patterns",
+              "marks": 2,
+              "totalMarks": 2,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 1.9,
+              "tag": "if_time",
+              "evidenceLine": "From your notes - 2 marks",
+              "members": [
+                {
+                  "text": "Define a single point of failure and list three measures used to remove it from a system.",
+                  "marks": 2,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Reliability Patterns"
+                }
+              ]
+            },
+            {
+              "id": "ec-8",
+              "question": "Define sharding and replication, and explain the primary purpose of each in distributed data systems.",
+              "unit": "Scaling and Caching",
+              "marks": 2,
+              "totalMarks": 2,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 1.9,
+              "tag": "if_time",
+              "evidenceLine": "From your notes - 2 marks",
+              "members": [
+                {
+                  "text": "Define sharding and replication, and explain the primary purpose of each in distributed data systems.",
+                  "marks": 2,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Scaling and Caching"
+                }
+              ]
+            }
+          ],
+          "totalMarks": 19,
+          "estimatedMinutes": 76
+        },
+        {
+          "dayNumber": 4,
+          "date": "2026-12-25",
+          "isRevisionDay": false,
+          "questions": [],
+          "totalMarks": 0,
+          "estimatedMinutes": 0
+        },
+        {
+          "dayNumber": 5,
+          "date": "2026-12-26",
+          "isRevisionDay": false,
+          "questions": [],
+          "totalMarks": 0,
+          "estimatedMinutes": 0
+        },
+        {
+          "dayNumber": 6,
+          "date": "2026-12-27",
+          "isRevisionDay": false,
+          "questions": [],
+          "totalMarks": 0,
+          "estimatedMinutes": 0
+        },
+        {
+          "dayNumber": 7,
+          "date": "2026-12-28",
+          "isRevisionDay": true,
+          "questions": [
+            {
+              "id": "ec-15",
+              "question": "List the five steps of the system design interview method and explain the recommended order of steps when scaling a read-heavy API.",
+              "unit": "Interview Method",
+              "marks": 11,
+              "totalMarks": 11,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 3.7,
+              "tag": "must",
+              "evidenceLine": "From your notes - 11 marks",
+              "members": [
+                {
+                  "text": "List the five steps of the system design interview method and explain the recommended order of steps when scaling a read-heavy API.",
+                  "marks": 11,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Interview Method"
+                }
+              ]
+            },
+            {
+              "id": "ec-4",
+              "question": "Describe the roles of an API gateway, load balancer, cache, and message queue in a typical web system request path.",
+              "unit": "Core Building Blocks",
+              "marks": 10,
+              "totalMarks": 10,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 3.5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 10 marks",
+              "members": [
+                {
+                  "text": "Describe the roles of an API gateway, a load balancer, a cache, and a message queue in a typical web system request path.",
+                  "marks": 10,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Core Building Blocks"
+                }
+              ]
+            },
+            {
+              "id": "ec-6",
+              "question": "Compare vertical and horizontal scaling, explain why stateless services scale easily, and state where session state should be stored.",
+              "unit": "Scaling and Caching",
+              "marks": 10,
+              "totalMarks": 10,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 3.5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 10 marks",
+              "members": [
+                {
+                  "text": "Compare vertical scaling and horizontal scaling. Explain why stateless services scale easily and where session state should be stored instead of server memory.",
+                  "marks": 10,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Scaling and Caching"
+                }
+              ]
+            },
+            {
+              "id": "ec-9",
+              "question": "Contrast ACID transactions with eventual consistency, and explain the CAP theorem trade-off during a network partition.",
+              "unit": "Data and Consistency",
+              "marks": 10,
+              "totalMarks": 10,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 3.5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 10 marks",
+              "members": [
+                {
+                  "text": "Contrast ACID transactions with eventual consistency, and explain the trade-off described by the CAP theorem during a network partition.",
+                  "marks": 10,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Data and Consistency"
+                }
+              ]
+            },
+            {
+              "id": "ec-12",
+              "question": "Explain how timeouts, retries with exponential backoff and jitter, circuit breakers, and graceful degradation work together to improve reliability.",
+              "unit": "Reliability Patterns",
+              "marks": 10,
+              "totalMarks": 10,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 3.5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 10 marks",
+              "members": [
+                {
+                  "text": "Explain how timeouts, retries with exponential backoff and jitter, circuit breakers, and graceful degradation work together to improve system reliability.",
+                  "marks": 10,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Reliability Patterns"
+                }
+              ]
+            }
+          ],
+          "totalMarks": 51,
+          "estimatedMinutes": 77
+        }
+      ],
+      "totalScheduledQuestions": 15,
+      "totalScheduledMarks": 100,
+      "generatedAt": "2026-12-21T19:05:32.190Z"
+    },
+    "paperPattern": {
+      "paperTotalMarks": 100,
+      "usedPastPapers": false,
+      "hasQuestionBank": false,
+      "hasSyllabus": false,
+      "rankingNote": "No past papers were provided, so questions are ranked by syllabus coverage and marks instead.",
+      "totalExtracted": 15,
+      "units": [
+        "Back-of-the-Envelope Numbers",
+        "Common Designs",
+        "Core Building Blocks",
+        "Data and Consistency",
+        "Interview Method",
+        "Reliability Patterns",
+        "Scaling and Caching",
+        "System Design Basics"
+      ],
+      "mode": "manual",
+      "preset": "custom",
+      "sections": []
+    },
+    "sourceSessionId": "ws_c2ce3849-4dfd-4a72-aa6a-7b0afbed81fc",
+    "sourceSessionTitle": "System Design: From Requirements to Reliable Systems"
+  }
+]

@@ -8,9 +8,9 @@ export const LANGUAGE_OPTIONS: Array<{ code: LanguageCode; label: string; native
 
 export const translations = {
   en: {
-    brandName: 'STUDYVERSE',
+    brandName: 'Studyverse',
     tagline: "Don't just read it. Understand it. Master it.",
-    brandFooter: 'STUDYVERSE — Your material. Your language. Your path to mastery.',
+    brandFooter: 'Studyverse — Your material. Your language. Your path to mastery.',
     aiDisclaimer: 'AI-generated content may contain errors. Please verify important information with your original study material.',
     cloudFallbackNotice: 'Cloud sync is not configured. Your progress is saved locally in this browser.',
     nav: {
@@ -347,7 +347,7 @@ export const translations = {
     },
     teachback: {
       title: 'TeachBack',
-      subtitle: 'Explain a concept in your own words. STUDYVERSE compares your explanation against your study material.',
+      subtitle: 'Explain a concept in your own words. Studyverse compares your explanation against your study material.',
       conceptLabel: 'Concept to Explain',
       conceptPlaceholder: 'e.g., Confidentiality, Integrity, and Availability (CIA Triad)',
       explanationLabel: 'Your Explanation',
@@ -403,7 +403,7 @@ export const translations = {
     },
     settings: {
       title: 'Settings',
-      subtitle: 'Customize your STUDYVERSE workspace. No login or personal details required.',
+      subtitle: 'Customize your Studyverse workspace. No login or personal details required.',
       appearanceTitle: 'Appearance',
       appearanceDesc: 'Choose Light or Dark mode. Preference is stored locally.',
       languagesTitle: 'Languages',
@@ -419,14 +419,14 @@ export const translations = {
       resetBtn: 'Reset Learning Data',
       resetConfirmTitle: 'Reset all learning data?',
       resetConfirmDesc: 'This action removes every study session, saved concept, and quiz attempt for your current guest session. This cannot be undone.',
-      aboutTitle: 'About STUDYVERSE',
-      aboutDesc: 'STUDYVERSE transforms academic material into structured summaries, interactive quizzes, contextual explanations, MindMaps, and personalized revision insights.',
+      aboutTitle: 'About Studyverse',
+      aboutDesc: 'Studyverse transforms academic material into structured summaries, interactive quizzes, contextual explanations, MindMaps, and personalized revision insights.',
     },
   },
   hi: {
-    brandName: 'STUDYVERSE',
+    brandName: 'Studyverse',
     tagline: 'सिर्फ पढ़ें नहीं। समझें। महारत हासिल करें।',
-    brandFooter: 'STUDYVERSE — आपकी सामग्री। आपकी भाषा। आपकी महारत की राह।',
+    brandFooter: 'Studyverse — आपकी सामग्री। आपकी भाषा। आपकी महारत की राह।',
     aiDisclaimer: 'AI द्वारा जनरेट की गई सामग्री में त्रुटियां हो सकती हैं। कृपया महत्वपूर्ण जानकारी अपनी मूल अध्ययन सामग्री से सत्यापित करें।',
     cloudFallbackNotice: 'क्लाउड सिंक कॉन्फ़िगर नहीं है। आपका डेटा इस ब्राउज़र में स्थानीय रूप से सहेजा जा रहा है।',
     nav: {
@@ -763,7 +763,7 @@ export const translations = {
     },
     teachback: {
       title: 'TeachBack',
-      subtitle: 'किसी अवधारणा को अपने शब्दों में समझाएं। STUDYVERSE आपके उत्तर की तुलना अध्ययन सामग्री से करेगा।',
+      subtitle: 'किसी अवधारणा को अपने शब्दों में समझाएं। Studyverse आपके उत्तर की तुलना अध्ययन सामग्री से करेगा।',
       conceptLabel: 'समझाने की अवधारणा',
       conceptPlaceholder: 'उदाहरण: Confidentiality, Integrity और Availability (CIA Triad)',
       explanationLabel: 'आपकी व्याख्या',
@@ -819,7 +819,7 @@ export const translations = {
     },
     settings: {
       title: 'सेटिंग्स',
-      subtitle: 'अपना STUDYVERSE कार्यस्थान अनुकूलित करें। लॉगिन आवश्यक नहीं है।',
+      subtitle: 'अपना Studyverse कार्यस्थान अनुकूलित करें। लॉगिन आवश्यक नहीं है।',
       appearanceTitle: 'थीम',
       appearanceDesc: 'लाइट या डार्क मोड चुनें। पसंद ब्राउज़र में सहेजी जाती है।',
       languagesTitle: 'भाषाएँ',
@@ -835,14 +835,14 @@ export const translations = {
       resetBtn: 'डेटा रीसेट करें',
       resetConfirmTitle: 'क्या आप सारा डेटा हटाना चाहते हैं?',
       resetConfirmDesc: 'यह क्रिया आपके वर्तमान अतिथि सत्र का सभी डेटा हटा देगी और इसे वापस नहीं लाया जा सकता।',
-      aboutTitle: 'STUDYVERSE के बारे में',
-      aboutDesc: 'STUDYVERSE अध्ययन सामग्री को सारांश, क्विज़, LineLens व्याख्या, माइंडमैप और व्यक्तिगत पुनरावृत्ति अनुभव में बदलता है।',
+      aboutTitle: 'Studyverse के बारे में',
+      aboutDesc: 'Studyverse अध्ययन सामग्री को सारांश, क्विज़, LineLens व्याख्या, माइंडमैप और व्यक्तिगत पुनरावृत्ति अनुभव में बदलता है।',
     },
   },
   mr: {
-    brandName: 'STUDYVERSE',
+    brandName: 'Studyverse',
     tagline: 'फक्त वाचू नका. समजून घ्या. प्रभुत्व मिळवा.',
-    brandFooter: 'STUDYVERSE — तुमचे साहित्य. तुमची भाषा. प्रभुत्वाचा मार्ग.',
+    brandFooter: 'Studyverse — तुमचे साहित्य. तुमची भाषा. प्रभुत्वाचा मार्ग.',
     aiDisclaimer: 'AI ने तयार केलेल्या माहितीमध्ये त्रुटी असू शकतात. कृपया महत्त्वाची माहिती तुमच्या मूळ अभ्यास साहित्याशी तपासून घ्या.',
     cloudFallbackNotice: 'क्लाउड सिंक कॉन्फिगर केलेले नाही. तुमची प्रगती या ब्राउझरमध्ये स्थानिक पातळीवर जतन होत आहे.',
     nav: {
@@ -1179,7 +1179,7 @@ export const translations = {
     },
     teachback: {
       title: 'TeachBack',
-      subtitle: 'एखादी संकल्पना तुमच्या स्वतःच्या शब्दांत समजावून सांगा. STUDYVERSE तुमच्या उत्तराची मूळ साहित्याशी तुलना करेल.',
+      subtitle: 'एखादी संकल्पना तुमच्या स्वतःच्या शब्दांत समजावून सांगा. Studyverse तुमच्या उत्तराची मूळ साहित्याशी तुलना करेल.',
       conceptLabel: 'संकल्पना',
       conceptPlaceholder: 'उदा., Confidentiality, Integrity आणि Availability (CIA Triad)',
       explanationLabel: 'तुमचे स्पष्टीकरण',
@@ -1235,7 +1235,7 @@ export const translations = {
     },
     settings: {
       title: 'सेटिंग्ज',
-      subtitle: 'तुमचे STUDYVERSE कार्यस्थान सानुकूलित करा. लॉगिन आवश्यक नाही.',
+      subtitle: 'तुमचे Studyverse कार्यस्थान सानुकूलित करा. लॉगिन आवश्यक नाही.',
       appearanceTitle: 'थीम',
       appearanceDesc: 'लाइट किंवा डार्क मोड निवडा. तुमची निवड स्थानिकरित्या जतन होते.',
       languagesTitle: 'भाषा',
@@ -1251,8 +1251,8 @@ export const translations = {
       resetBtn: 'डेटा रीसेट करा',
       resetConfirmTitle: 'सर्व अभ्यास डेटा हटवायचा का?',
       resetConfirmDesc: 'यामुळे तुमची सर्व सत्रे, जतन संकल्पना आणि क्विझ इतिहास कायमचा हटवला जाईल.',
-      aboutTitle: 'STUDYVERSE बद्दल',
-      aboutDesc: 'STUDYVERSE अभ्यास साहित्याचे रूपांतर सारांश, क्विझ, LineLens स्पष्टीकरण, माइंडमॅप आणि वैयक्तिक उजळणी अनुभवात करते.',
+      aboutTitle: 'Studyverse बद्दल',
+      aboutDesc: 'Studyverse अभ्यास साहित्याचे रूपांतर सारांश, क्विझ, LineLens स्पष्टीकरण, माइंडमॅप आणि वैयक्तिक उजळणी अनुभवात करते.',
     },
   },
 } as const;

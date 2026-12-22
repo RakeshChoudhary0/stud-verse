@@ -16,7 +16,7 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error): void {
-    console.error('[STUDYVERSE UI Error]', error.message);
+    console.error('[Studyverse UI Error]', error.message);
   }
 
   render() {
@@ -42,7 +42,7 @@ export class ErrorBoundary extends React.Component<
               className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors cursor-pointer"
             >
               <RefreshCw className="h-4 w-4" />
-              Reload STUDYVERSE
+              Reload Studyverse
             </button>
           </div>
         </div>
