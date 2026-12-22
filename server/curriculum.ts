@@ -3,13 +3,11 @@ import { z } from 'zod';
 import {
   DoubtAnswerSchema,
   ExamSprintSchema,
-  NodeLessonSchema,
   RoadmapSchema,
   TopicNodeSchema,
   type DoubtAnswer,
   type DoubtAnswerMode,
   type ExamSprint,
-  type NodeLesson,
   type Roadmap,
   type TopicNode,
 } from '../src/schemas/learning.js';
@@ -17,6 +15,8 @@ import { runStructuredInteraction, runStructuredInteractionWithMeta } from './ai
 import { hasAnyProvider } from './llm/providers.js';
 import { buildExamSprintFallback, findRoadmapNode, flattenRoadmap, normalizeRoadmapStatuses } from '../src/lib/curriculum.js';
 import { isGreetingInput } from './workspace.js';
+import { isNextPartPrompt } from './lessonParts.js';
+export { generateNodeLesson, isNextPartPrompt } from './lessonParts.js';
 
 /** Pull a timeframe such as "1 month", "2 weeks", "10 days" out of a prompt. */
 export function extractTimeframe(prompt: string): string {
@@ -345,118 +345,6 @@ export async function generateRoadmap(
   }
 }
 
-function fallbackLesson(node: TopicNode, roadmap: Roadmap, mode: 'learning' | 'exam'): NodeLesson {
-  const title = node.title;
-  const isCaching = /cach|stampede|hot key/i.test(title);
-  const isConsistency = /replic|split-brain|consisten/i.test(title);
-  const isQueue = /queue|async|backpressure|rate limit/i.test(title);
-  const failureModes = isCaching
-    ? [
-        {
-          name: 'Cache stampede',
-          description:
-            'A hot key expires and many requests rebuild the same value at the same time. The database gets overloaded.',
-          example: '10,000 requests hit an expired key at once and all miss the cache.',
-        },
-        {
-          name: 'Hot key',
-          description: 'One key gets most of the traffic and overloads the single node that stores it.',
-          example: 'A celebrity profile key is read millions of times per minute.',
-        },
-        {
-          name: 'Stale reads',
-          description: 'The cache keeps an old value after the source of truth changes.',
-          example: 'A price update takes minutes to show on the product page.',
-        },
-      ]
-    : isConsistency
-      ? [
-          {
-            name: 'Split-brain',
-            description:
-              'Two replicas both believe they are the leader after a network partition. Both accept writes.',
-            example: 'Two data centers accept conflicting writes for the same account.',
-          },
-          {
-            name: 'Stale replica read',
-            description: 'A read reaches a replica that has not applied the latest write yet.',
-            example: 'A comment is saved on the leader, then missing on the next read.',
-          },
-        ]
-      : isQueue
-        ? [
-            {
-              name: 'Queue backlog',
-              description: 'Producers add work faster than consumers can drain it.',
-              example: 'A flash sale fills the order queue faster than workers process it.',
-            },
-            {
-              name: 'Poison message',
-              description: 'A bad job fails again and again and blocks the queue.',
-              example: 'One malformed event retries forever at the head of the queue.',
-            },
-          ]
-        : [
-            {
-              name: 'Missing prerequisite',
-              description: 'The topic is used before its prerequisite idea is clear.',
-              example: `Applying ${title} without its earlier concepts leads to wrong assumptions.`,
-            },
-            {
-              name: 'Boundary confusion',
-              description: 'The mechanism is used outside the case where it is valid.',
-              example: `Using ${title} in a setting with different constraints breaks the expected result.`,
-            },
-          ];
-
-  return {
-    nodeId: node.id,
-    roadmapId: roadmap.id,
-    title: `${title} — ${mode === 'exam' ? 'Exam lesson' : 'Lesson'}`,
-    mentalModel: `Think of ${title} as a small system with an input, a decision rule, and an output. First name the rule. Then test it with one normal case and one failure case.`,
-    failureModes: failureModes.map((fm) => ({
-      ...fm,
-      mitigation: `Add a check and a fallback for "${fm.name}" before launch, and test the failure path.`,
-    })),
-    architectureNotes: [
-      `Where ${title} sits in the wider ${roadmap.title.replace(/\s+—.*$/, '')} path.`,
-      `Trade-off: ${title} adds power, but it also adds one operational cost you must monitor.`,
-      `Exam focus: state the definition, draw the flow, and name one concrete failure mode.`,
-    ],
-    codeExamples: isCaching
-      ? [
-          {
-            language: 'ts',
-            code: "// Single-flight cache fill to avoid a stampede\nconst inflight = new Map<string, Promise<string>>();\n\nexport function getCached(key: string, load: () => Promise<string>): Promise<string> {\n  const existing = inflight.get(key);\n  if (existing) return existing;\n  const p = load().finally(() => inflight.delete(key));\n  inflight.set(key, p);\n  return p;\n}",
-            explanation: 'Only one request rebuilds the value. The other requests wait for the same promise.',
-            config: false,
-          },
-        ]
-      : [
-          {
-            language: 'ts',
-            code: `// A tiny check for ${title}\nfunction check(input: string): boolean {\n  return input.trim().length > 0;\n}`,
-            explanation: 'Replace this sketch with the real decision rule for the topic.',
-            config: false,
-          },
-        ],
-    rawSources: [
-      {
-        title: `Your study session: ${node.summary || title}`,
-        quote: node.summary || '',
-        url: '',
-      },
-    ],
-    selfCheck: {
-      question: `In one minute: what is ${title}, and what is one failure mode?`,
-      options: [],
-      answer: `Define ${title}, name its mechanism, and give one concrete failure mode such as the ones listed above.`,
-      explanation: 'If you can give a concrete example, you understand the idea well enough to apply it.',
-    },
-    generatedAt: new Date().toISOString(),
-  };
-}
-
 /** Find a week number in a short navigation message such as "move with the Week 2nd". */
 export function parseWeekNavigation(text: string): number | null {
   const t = text.trim().toLowerCase();
@@ -480,125 +368,10 @@ export function parseWeekNavigation(text: string): number | null {
 /** Detect short prompts that mean "teach the active node now". */
 export function isStudyContinuePrompt(text: string): boolean {
   const t = text.trim().toLowerCase().replace(/[.!?]+$/, '');
+  if (isNextPartPrompt(text)) return true;
   return /^(?:(?:let'?s|lets|let us)\s+)?(?:study|learn|start|continue|resume|open|proceed|go on|move on|next)(?:\s+(?:this|it|here|node|lesson|this node|this lesson))?$/.test(
     t
   );
-}
-
-export async function generateNodeLesson(args: {
-  node: TopicNode;
-  roadmap: Roadmap;
-  mode: 'learning' | 'exam';
-  prompt?: string;
-}): Promise<NodeLesson> {
-  const { node, roadmap, mode } = args;
-  const fallback = () => fallbackLesson(node, roadmap, mode);
-  if (!hasLlmProvider()) return fallback();
-  try {
-    const raw = await runStructuredInteraction({
-      task: 'node_lesson',
-      systemInstruction:
-        'You are Studyverse, a rigorous teacher. Return one strict, compact JSON lesson for the requested roadmap node. Keep it scannable: mentalModel is 1-2 sentences. failureModes has 1-2 items, each with a concrete example and a concrete mitigation. architectureNotes has 3-5 short bullets that cover key options and trade-offs. selfCheck has one short recall or edge-case question. Raw sources must be quotes or references from the supplied context; do not invent URLs.',
-      prompt: `Roadmap: ${roadmap.title}. Node ID: ${node.id}. Node title: "${node.title}". Summary: ${node.summary || ''}. Mode: ${mode}. Return compact JSON matching the schema. Use concrete numbers. Keep the total lesson short enough to scan in under one minute.`,
-      schema: {
-        type: 'object',
-        properties: {
-          title: { type: 'string' },
-          mentalModel: { type: 'string' },
-          failureModes: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                name: { type: 'string' },
-                description: { type: 'string' },
-                example: { type: 'string' },
-                mitigation: { type: 'string' },
-              },
-              required: ['name', 'description', 'example', 'mitigation'],
-            },
-          },
-          architectureNotes: { type: 'array', items: { type: 'string' } },
-          codeExamples: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                language: { type: 'string' },
-                code: { type: 'string' },
-                explanation: { type: 'string' },
-                config: { type: 'boolean' },
-              },
-              required: ['language', 'code', 'explanation'],
-            },
-          },
-          rawSources: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: { title: { type: 'string' }, quote: { type: 'string' }, url: { type: 'string' } },
-              required: ['title', 'quote', 'url'],
-            },
-          },
-          selfCheck: {
-            type: 'object',
-            properties: {
-              question: { type: 'string' },
-              options: { type: 'array', items: { type: 'string' } },
-              answer: { type: 'string' },
-              explanation: { type: 'string' },
-            },
-            required: ['question', 'options', 'answer', 'explanation'],
-          },
-        },
-        required: ['title', 'mentalModel', 'failureModes', 'architectureNotes', 'codeExamples', 'rawSources', 'selfCheck'],
-      },
-      validator: z.object({
-        title: z.string().min(1),
-        mentalModel: z.string().min(1),
-        failureModes: z
-          .array(
-            z.object({
-              name: z.string().min(1),
-              description: z.string().min(1),
-              example: z.string(),
-              mitigation: z.string().default(''),
-            })
-          )
-          .min(1),
-        architectureNotes: z.array(z.string().min(1)).min(1),
-        codeExamples: z
-          .array(
-            z.object({
-              language: z.string().min(1),
-              code: z.string().min(1),
-              explanation: z.string(),
-              config: z.boolean().optional(),
-            })
-          )
-          .default([]),
-        rawSources: z
-          .array(z.object({ title: z.string().min(1), quote: z.string(), url: z.string() }))
-          .default([]),
-        selfCheck: z.object({
-          question: z.string().min(1),
-          options: z.array(z.string()).default([]),
-          answer: z.string().min(1),
-          explanation: z.string().default(''),
-        }),
-      }),
-      maxAttempts: 2,
-    });
-    return NodeLessonSchema.parse({
-      ...raw,
-      nodeId: node.id,
-      roadmapId: roadmap.id,
-      generatedAt: new Date().toISOString(),
-    });
-  } catch (err) {
-    console.warn('[Studyverse] Node lesson AI failed; using local lesson:', (err as Error)?.message || err);
-    return fallback();
-  }
 }
 
 function isShortGreeting(text: string): boolean {

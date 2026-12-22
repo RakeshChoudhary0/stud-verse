@@ -269,7 +269,6 @@ export function enforceGrounding(args: {
   const sources = normalizeSources(args.retrieved);
   const validIds = new Set(sources.map((s) => s.id));
   const allowedUrls = new Set(sources.map((s) => s.url));
-  const since = sources[0]?.retrievedAt ?? new Date().toISOString();
 
   const clean = (text: string): string =>
     stripUnverifiedUrls(stripUnknownCitations(text, validIds), allowedUrls).replace(/\s{2,}/g, ' ').trim();

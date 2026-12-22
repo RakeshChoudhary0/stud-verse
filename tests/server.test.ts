@@ -53,6 +53,7 @@ before(async () => {
   process.chdir(tmpDir);
   // dotenv does not override existing keys, so these keep tests offline.
   process.env.GEMINI_API_KEY = '';
+  process.env.GROUNDING_DISABLED = '1';
   process.env.SUPABASE_URL = '';
   process.env.SUPABASE_SERVICE_ROLE_KEY = '';
   process.env.SUPABASE_ANON_KEY = '';
@@ -159,6 +160,24 @@ test('roadmap, click-to-teach, chat, doubt solver and exam sprint flow', async (
   assert.equal(afterLessons.lesson.nodeId, first.id);
   assert.equal(afterLessons.session.nodeLessons[first.id].length, 2);
   assert.equal(afterLessons.session.activeNodeId, first.id);
+
+  // "Lets move Forward.." advances to the next part and saves lessonProgress.
+  const forward = await post(`/api/sessions/${sid}/chat`, { message: 'Lets move Forward..', activeNodeId: first.id }, ANON_A);
+  assert.equal(forward.status, 200);
+  const forwardBody = (await forward.json()) as {
+    session: {
+      nodeLessons: Record<string, Array<{ part: number; totalParts: number }>>;
+      activeNodeId: string;
+      lessonProgress?: Record<string, { currentPart: number; coveredTopics: string[]; receivedSources?: unknown[] }>;
+    };
+    reply: string;
+  };
+  const progressKey = `${roadmap.id}::${first.id}`;
+  assert.equal(forwardBody.session.nodeLessons[first.id].length, 3);
+  assert.equal(forwardBody.session.nodeLessons[first.id][2].part, 3);
+  assert.equal(forwardBody.session.lessonProgress?.[progressKey]?.currentPart, 3);
+  assert.ok((forwardBody.session.lessonProgress?.[progressKey]?.coveredTopics.length ?? 0) >= 1);
+  assert.equal(forwardBody.session.activeNodeId, first.id);
 
   // Complete transitions the node and unlocks the next one.
   const complete = await post(`/api/sessions/${sid}/nodes/${first.id}/complete`, {}, ANON_A);

@@ -300,7 +300,7 @@ export const workspaceApi = {
   openNodeLesson: async (
     id: string,
     nodeId: string,
-    payload: { roadmapId?: string; mode?: 'learning' | 'exam' }
+    payload: { roadmapId?: string; mode?: 'learning' | 'exam'; part?: number }
   ): Promise<{ session: WorkspaceSession; lesson: NodeLesson }> => {
     const res = await requestJson<{ session: WorkspaceSession; lesson: NodeLesson }>(
       `/api/sessions/${encodeURIComponent(id)}/nodes/${encodeURIComponent(nodeId)}/lesson`,

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpenCheck,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -23,6 +22,7 @@ import {
   flattenRoadmap,
   nodeProgress,
 } from '../../lib/curriculum';
+import { LessonPartCard } from './LessonPartCard';
 
 export interface PinnedDoubtAnchor {
   sourceNodeId?: string;
@@ -42,6 +42,7 @@ export interface LearningFlowProps {
   onRevise?: (payload: { instruction?: string }) => Promise<void>;
   onGenerateExamSprint: () => Promise<void>;
   onPinDoubt: (anchor: PinnedDoubtAnchor) => void;
+  onContinuePart?: (nodeId: string, part: number) => Promise<void>;
 }
 
 const STATUS_LABEL: Record<TopicNode['status'], string> = {
@@ -78,223 +79,6 @@ function StatusPill({ status }: { status: TopicNode['status'] }) {
   );
 }
 
-function clipText(text: string, max: number): string {
-  const clean = String(text || '').replace(/\s+/g, ' ').trim();
-  if (clean.length <= max) return clean;
-  const cut = clean.lastIndexOf(' ', max);
-  return `${clean.slice(0, cut > 40 ? cut : max).trim()}…`;
-}
-
-/** Core mechanics: mental model, key options/trade-offs, one failure mode + mitigation. */
-function buildCoreMechanics(lesson: NodeLesson): string[] {
-  const out: string[] = [];
-  if (lesson.mentalModel) out.push(`Mental model: ${clipText(lesson.mentalModel, 220)}`);
-  for (const note of (lesson.architectureNotes ?? []).slice(0, 4)) {
-    out.push(clipText(note, 160));
-  }
-  const fm = (lesson.failureModes ?? [])[0];
-  if (fm) {
-    const mit = fm.mitigation ? ` Mitigation: ${clipText(fm.mitigation, 140)}` : '';
-    out.push(`Failure mode: ${fm.name} — ${clipText(fm.description, 140)}${mit}`);
-  }
-  return out.slice(0, 7);
-}
-
-function DeepDive({
-  summary,
-  children,
-}: {
-  summary: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <details className="group rounded-xl border border-[#E2E8F0] bg-white/85">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-[11.5px] font-semibold text-slate-600 marker:hidden [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-90" />
-        <span className="min-w-0 flex-1 truncate">{summary}</span>
-      </summary>
-      <div className="border-t border-[#E2E8F0] px-3 py-2.5">{children}</div>
-    </details>
-  );
-}
-
-function LessonCard({
-  lesson,
-  index,
-  node,
-  onPinDoubt,
-}: {
-  lesson: NodeLesson;
-  index: number;
-  node: TopicNode;
-  onPinDoubt: (anchor: PinnedDoubtAnchor) => void;
-}) {
-  const [showAnswer, setShowAnswer] = useState(false);
-  const core = buildCoreMechanics(lesson);
-  const failureModes = lesson.failureModes ?? [];
-  const codeExamples = lesson.codeExamples ?? [];
-  const rawSources = lesson.rawSources ?? [];
-
-  return (
-    <article className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
-      <header className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[10.5px] font-semibold text-[#0369a1]">
-          {node.id.toUpperCase()}
-        </span>
-        <StatusPill status={node.status} />
-        <span className="inline-flex items-center gap-1 text-[10.5px] text-slate-500">
-          <Clock className="h-3 w-3" /> {node.estimatedHours}h
-        </span>
-        {index > 0 ? (
-          <span className="text-[10px] text-slate-400">Lesson {index + 1}</span>
-        ) : null}
-        <button
-          type="button"
-          onClick={() =>
-            onPinDoubt({
-              sourceNodeId: lesson.nodeId,
-              anchorId: lesson.nodeId,
-              quote: lesson.mentalModel.slice(0, 240),
-            })
-          }
-          className="ml-auto inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F7FAFC] px-2 py-0.5 text-[10px] font-medium text-slate-600 hover:border-[#87CEFA] hover:bg-white"
-        >
-          <Pin className="h-3 w-3" /> Pin to doubt solver
-        </button>
-      </header>
-
-      <h4 className="mt-2.5 font-display text-[16px] font-bold tracking-tight text-[#0F172A]">
-        {lesson.title}
-      </h4>
-
-      <section className="mt-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-          Core mechanics
-        </p>
-        <ul className="mt-1.5 space-y-1">
-          {core.map((line, i) => (
-            <li key={i} className="flex gap-2 text-[12.5px] leading-5 text-slate-700">
-              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#40E0D0]" />
-              <span className="min-w-0 flex-1">{line}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <div className="mt-3 space-y-1.5">
-        {failureModes.length > 0 ? (
-          <DeepDive summary={`Failure modes & examples (${failureModes.length})`}>
-            <div className="space-y-2">
-              {failureModes.map((fm) => (
-                <div key={fm.name} className="rounded-lg border border-[#E2E8F0] bg-[#F7FAFC] p-2.5">
-                  <p className="text-[12px] font-semibold text-[#0F172A]">{fm.name}</p>
-                  <p className="mt-0.5 text-[11.5px] leading-5 text-slate-600">{fm.description}</p>
-                  {fm.example ? (
-                    <p className="mt-1 text-[11px] leading-4 text-slate-500">Example: {fm.example}</p>
-                  ) : null}
-                  {fm.mitigation ? (
-                    <p className="mt-1 text-[11px] leading-4 text-[#0f766e]">
-                      Mitigation: {fm.mitigation}
-                    </p>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          </DeepDive>
-        ) : null}
-
-        {codeExamples.length > 0 ? (
-          <DeepDive summary={`Code & config examples (${codeExamples.length})`}>
-            <div className="space-y-2.5">
-              {codeExamples.map((ex, i) => (
-                <div key={i}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-[#87CEFA]/20 px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-[#0369a1]">
-                      <Code2 className="h-3 w-3" />
-                      {ex.language}
-                      {ex.config ? ' · config' : ''}
-                    </span>
-                    {ex.explanation ? (
-                      <span className="min-w-0 flex-1 truncate text-right text-[10.5px] text-slate-500">
-                        {ex.explanation}
-                      </span>
-                    ) : null}
-                  </div>
-                  <pre className="mt-1 overflow-x-auto rounded-xl border border-[#E2E8F0] bg-[#F7FAFC] px-3 py-2.5 font-mono text-[11.5px] leading-5 text-slate-800">
-                    <code>{ex.code}</code>
-                  </pre>
-                </div>
-              ))}
-            </div>
-          </DeepDive>
-        ) : null}
-
-        {rawSources.length > 0 ? (
-          <DeepDive summary={`Sources (${rawSources.length})`}>
-            <ul className="space-y-1">
-              {rawSources.map((src, i) => (
-                <li
-                  key={i}
-                  className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-[11.5px] text-slate-600"
-                >
-                  <span className="font-semibold text-[#0F172A]">{src.title}</span>
-                  {src.quote ? <span> — “{src.quote}”</span> : null}
-                </li>
-              ))}
-            </ul>
-          </DeepDive>
-        ) : null}
-      </div>
-
-      <section className="mt-3 rounded-xl border border-[#40E0D0]/70 bg-[#40E0D0]/10 p-3">
-        <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#0f766e]">
-          <Layers className="h-3 w-3" /> Check question
-        </p>
-        <p className="mt-1 text-[12.5px] font-medium leading-5 text-[#0F172A]">
-          {lesson.selfCheck.question}
-        </p>
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setShowAnswer((v) => !v)}
-            className="rounded-full border border-[#40E0D0] bg-white px-3 py-1 text-[11px] font-semibold text-[#0f766e] hover:bg-[#40E0D0]/15"
-          >
-            {showAnswer ? 'Hide answer' : 'Show answer'}
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              onPinDoubt({
-                sourceNodeId: lesson.nodeId,
-                anchorId: lesson.nodeId,
-                quote: lesson.selfCheck.question,
-              })
-            }
-            className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-3 py-1 text-[11px] font-medium text-slate-600 hover:border-[#87CEFA]"
-          >
-            <Pin className="h-3 w-3" /> Ask in Doubt pane
-          </button>
-        </div>
-        {showAnswer ? (
-          <div className="mt-2 text-[12px] leading-5 text-slate-700">
-            {(lesson.selfCheck.options ?? []).length > 0 ? (
-              <ul className="mb-1.5 list-disc pl-5 text-[11.5px] leading-5 text-slate-600">
-                {(lesson.selfCheck.options ?? []).map((opt) => (
-                  <li key={opt}>{opt}</li>
-                ))}
-              </ul>
-            ) : null}
-            <p className="font-medium text-[#0F172A]">{lesson.selfCheck.answer}</p>
-            {lesson.selfCheck.explanation ? (
-              <p className="mt-1 text-slate-500">{lesson.selfCheck.explanation}</p>
-            ) : null}
-          </div>
-        ) : null}
-      </section>
-    </article>
-  );
-}
-
 export function RoadmapFlow({
   session,
   busy,
@@ -304,6 +88,7 @@ export function RoadmapFlow({
   onReopenNode,
   onGenerateExamSprint,
   onPinDoubt,
+  onContinuePart,
 }: LearningFlowProps) {
   const mode = session.mode ?? 'learning';
   const roadmap: Roadmap | null = session.roadmap ?? null;
@@ -330,6 +115,7 @@ export function RoadmapFlow({
   const [openWeeks, setOpenWeeks] = useState<Set<number>>(
     () => new Set(defaultOpenWeek ? [defaultOpenWeek] : [])
   );
+  const [showAllParts, setShowAllParts] = useState(false);
   const weekRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
   useEffect(() => {
@@ -677,50 +463,59 @@ export function RoadmapFlow({
                 {activeNode.title}
               </h3>
             </div>
-            <button
-              type="button"
-              onClick={() => void onOpenNode(activeNode.id)}
-              disabled={busy || activeNode.status === 'locked'}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#87CEFA]/70 bg-white px-3 py-1.5 text-[11px] font-semibold text-[#0369a1] hover:bg-[#87CEFA]/15 disabled:opacity-50"
-            >
-              {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <BookOpenCheck className="h-3.5 w-3.5" />}
-              Generate another lesson
-            </button>
           </div>
           {!latestLesson ? (
             <p className="rounded-xl border border-dashed border-[#E2E8F0] bg-white/60 px-3 py-4 text-center text-[11.5px] text-slate-500">
-              Click the node to generate its lesson. New lessons are appended; older node notes stay.
+              Click this node to start Part 1. Later parts continue from where you stopped and reuse the same sources.
             </p>
           ) : (
             <>
-              {earlierLessons.map((lesson, i) => (
-                <details
-                  key={`${lesson.generatedAt}-${i}`}
-                  className="group rounded-2xl border border-[#E2E8F0] bg-white/85"
-                >
-                  <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform group-open:rotate-90" />
-                    <span className="min-w-0 flex-1 truncate font-mono text-[11px] font-semibold text-slate-600">
-                      {(lesson.nodeId || activeNode.id).toUpperCase()} · {lesson.title}
-                    </span>
-                    <span className="shrink-0 text-[10px] text-slate-400">Earlier lesson {i + 1}</span>
-                  </summary>
-                  <div className="border-t border-[#E2E8F0] p-3">
-                    <LessonCard
-                      lesson={lesson}
-                      index={i}
-                      node={activeNode}
-                      onPinDoubt={onPinDoubt}
+              {earlierLessons.length > 0 ? (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllParts((v) => !v)}
+                    aria-expanded={showAllParts}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2.5 py-1 text-[10.5px] font-semibold text-slate-600 hover:border-[#87CEFA]"
+                  >
+                    <ChevronRight
+                      className={`h-3 w-3 transition-transform ${showAllParts ? 'rotate-90' : ''}`}
                     />
-                  </div>
-                </details>
-              ))}
-              <LessonCard
+                    {showAllParts ? 'Hide earlier parts' : `Show all parts (${earlierLessons.length})`}
+                  </button>
+                </div>
+              ) : null}
+              {showAllParts
+                ? earlierLessons.map((lesson, i) => (
+                    <details
+                      key={`${lesson.generatedAt}-${i}`}
+                      className="group rounded-2xl border border-[#E2E8F0] bg-white/85"
+                    >
+                      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform group-open:rotate-90" />
+                        <span className="min-w-0 flex-1 truncate font-mono text-[11px] font-semibold text-slate-600">
+                          Part {lesson.part} of {lesson.totalParts} · {lesson.title}
+                        </span>
+                      </summary>
+                      <div className="border-t border-[#E2E8F0] p-3">
+                        <LessonPartCard
+                          lesson={lesson}
+                          node={activeNode}
+                          onPinDoubt={onPinDoubt}
+                          onContinuePart={onContinuePart}
+                          busy={busy}
+                        />
+                      </div>
+                    </details>
+                  ))
+                : null}
+              <LessonPartCard
                 key={`${latestLesson.generatedAt}-${lessonHistory.length}`}
                 lesson={latestLesson}
-                index={lessonHistory.length - 1}
                 node={activeNode}
                 onPinDoubt={onPinDoubt}
+                onContinuePart={onContinuePart}
+                busy={busy}
               />
             </>
           )}

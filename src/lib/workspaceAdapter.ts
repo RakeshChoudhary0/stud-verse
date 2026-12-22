@@ -9,7 +9,7 @@ import type {
   TopicNode,
   TopicStatus,
 } from '../schemas/learning';
-import type { DocVersion, SessionSummary, WorkspaceSession } from '../types/workspace';
+import type { DocVersion, LessonProgress, SessionSummary, WorkspaceSession } from '../types/workspace';
 
 /**
  * One client adapter for every workspace API response.
@@ -136,6 +136,39 @@ export function normalizeLesson(raw: unknown, fallbackNodeId = '', fallbackRoadm
     nodeId: text(o.nodeId, fallbackNodeId) || fallbackNodeId,
     roadmapId: text(o.roadmapId, fallbackRoadmapId) || fallbackRoadmapId,
     title: text(o.title, 'Lesson').trim() || 'Lesson',
+    part: Math.max(1, Math.round(num(o.part, 1))),
+    totalParts: Math.max(1, Math.round(num(o.totalParts, 3))),
+    partTitle: text(o.partTitle, ''),
+    sections: arr(o.sections).map((sec) => {
+      const s = isObj(sec) ? sec : {};
+      return { heading: text(s.heading, ''), body: text(s.body, '') };
+    }),
+    sources: arr(o.sources).map((src, i) => {
+      const s = isObj(src) ? src : {};
+      return {
+        id: text(s.id, `S${i + 1}`) || `S${i + 1}`,
+        title: text(s.title, 'Source'),
+        url: text(s.url, ''),
+        domain: text(s.domain, ''),
+        snippetOrClaim: text(s.snippetOrClaim, ''),
+        coveredSections: strArr(s.coveredSections),
+        retrievedAt: text(s.retrievedAt, new Date().toISOString()),
+      };
+    }),
+    groundingStatus:
+      o.groundingStatus === 'grounded' || o.groundingStatus === 'partial'
+        ? o.groundingStatus
+        : 'model_only',
+    furtherReading: arr(o.furtherReading).map((item, i) => {
+      const f = isObj(item) ? item : {};
+      const type = f.type;
+      return {
+        title: text(f.title, `Reference ${i + 1}`),
+        type: type === 'docs' || type === 'book' || type === 'paper' ? type : 'guide',
+        url: typeof f.url === 'string' && f.url ? f.url : undefined,
+        note: text(f.note, ''),
+      };
+    }),
     mentalModel: text(o.mentalModel, 'No mental model was returned.'),
     failureModes: arr(o.failureModes).map((fm) => {
       const f = isObj(fm) ? fm : {};
@@ -308,6 +341,32 @@ export function normalizeSession(raw: unknown): WorkspaceSession {
     nodeLessons[nodeId] = arr(list).map((lesson) =>
       normalizeLesson(lesson, nodeId, roadmap?.id ?? '')
     );
+  }
+
+  const progressRaw = isObj(o.lessonProgress) ? o.lessonProgress : {};
+  const lessonProgress: Record<string, LessonProgress> = {};
+  for (const [key, value] of Object.entries(progressRaw)) {
+    if (!isObj(value)) continue;
+    lessonProgress[key] = {
+      currentPart: Math.max(1, Math.round(num(value.currentPart, 1))),
+      totalPlannedParts: Math.max(1, Math.round(num(value.totalPlannedParts, 3))),
+      coveredTopics: strArr(value.coveredTopics),
+      citedSourceIds: strArr(value.citedSourceIds),
+      lastAnchorSummary: text(value.lastAnchorSummary, ''),
+      sources: arr(value.sources).map((src, i) => {
+        const s = isObj(src) ? src : {};
+        return {
+          id: text(s.id, `S${i + 1}`) || `S${i + 1}`,
+          title: text(s.title, 'Source'),
+          url: text(s.url, ''),
+          domain: text(s.domain, ''),
+          snippetOrClaim: text(s.snippetOrClaim, ''),
+          coveredSections: strArr(s.coveredSections),
+          retrievedAt: text(s.retrievedAt, new Date().toISOString()),
+        };
+      }),
+      updatedAt: text(value.updatedAt, new Date().toISOString()),
+    };
   }
 
   const sourceType = o.sourceType;

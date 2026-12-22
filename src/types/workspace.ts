@@ -1,13 +1,25 @@
 import type {
   DoubtAnswer,
   ExamSprint,
+  LessonSource,
   NodeLesson,
   Roadmap,
   TopicNode,
   TopicStatus,
 } from '../schemas/learning';
 
-export type { DoubtAnswer, ExamSprint, NodeLesson, Roadmap, TopicNode, TopicStatus };
+export type { DoubtAnswer, ExamSprint, LessonSource, NodeLesson, Roadmap, TopicNode, TopicStatus };
+
+/** Per-node multi-part progress, keyed by `roadmapId::nodeId`. */
+export interface LessonProgress {
+  currentPart: number;
+  totalPlannedParts: number;
+  coveredTopics: string[];
+  citedSourceIds: string[];
+  lastAnchorSummary: string;
+  sources?: LessonSource[];
+  updatedAt: string;
+}
 
 export type BlockKind =
   | 'heading'
@@ -252,6 +264,8 @@ export interface WorkspaceSession {
   roadmap?: Roadmap | null;
   /** Node lessons per node ID. New entries are appended, never overwritten. */
   nodeLessons?: Record<string, NodeLesson[]>;
+  /** Multi-part lesson state keyed by `roadmapId::nodeId`. */
+  lessonProgress?: Record<string, LessonProgress>;
   /** Currently open node in the center stream. */
   activeNodeId?: string | null;
   /** Continuation chat scoped to (roadmapId, activeNodeId). */

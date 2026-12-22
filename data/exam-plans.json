@@ -1,5 +1,1214 @@
 [
   {
+    "id": "fe8db747-8591-4e39-9305-030da2cad7f3",
+    "anonymousSessionId": "sv_5cbb3fe3971146e48a91e05b5ca51715",
+    "subjectName": "system Design",
+    "examDate": "2026-12-09",
+    "createdAt": "2026-12-22T05:37:06.863Z",
+    "updatedAt": "2026-12-22T05:37:06.864Z",
+    "status": "active",
+    "sources": {
+      "notes": "Summary & key terms\n5 points · 5 key terms\nROADMAP / SYLLABUS\n6 stages\n1\nFoundations of System Design\nDefine system design, its goals, and basic terminology.\n2\nCore Architectural Patterns\nExplore monoliths, microservices, and serverless models.\n3\nData Modeling & Storage\nSelect appropriate databases and design schemas.\n4\nPerformance & Scaling\nImplement load balancing, caching, and async processing.\n5\nReliability & Consistency\nApply redundancy, monitoring, and CAP considerations.\n6\nCapstone Design Project\nIntegrate all concepts into a full‑scale system design.\nP-1\nFoundations of System Design\nP-2\nMonolith vs Microservices\nP-3\nChoosing a Database\nP-4\nLoad Balancing Strategies\nP-5\nCaching Layers\nP-6\nCAP Theorem in Practice\nP-7\nMonitoring & Alerting\nP-8\nCapstone Design Interview Prep\n",
+      "syllabus": "",
+      "questionBank": "",
+      "pastPapers": [],
+      "totalMarks": 100
+    },
+    "questions": {
+      "subjectName": "system Design",
+      "examDate": "2026-12-09",
+      "paperTotalMarks": 100,
+      "usedPastPapers": false,
+      "hasQuestionBank": false,
+      "hasSyllabus": false,
+      "rankingNote": "No past papers were provided, so questions are ranked by syllabus coverage and marks instead.",
+      "totalExtracted": 12,
+      "units": [
+        "Alerting",
+        "Architecture Comparison",
+        "Async Processing",
+        "CAP Theorem",
+        "Caching Layers",
+        "Capstone Design",
+        "Data Modeling",
+        "Database Choice",
+        "Load Balancing",
+        "Monitoring",
+        "Serverless Model",
+        "System Design"
+      ],
+      "clusters": [
+        {
+          "id": "ec-5",
+          "question": "What are the steps to design a relational schema for an e‑commerce order system, including at least three tables and their relationships?",
+          "unit": "Data Modeling",
+          "marks": 10,
+          "totalMarks": 10,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 3.5,
+          "tag": "must",
+          "evidenceLine": "From your notes - 10 marks",
+          "members": [
+            {
+              "text": "Outline the steps to design a relational schema for an e‑commerce order system, mentioning at least three tables and their relationships.",
+              "marks": 10,
+              "year": null,
+              "source": "notes",
+              "unit": "Data Modeling"
+            }
+          ]
+        },
+        {
+          "id": "ec-11",
+          "question": "Design a high‑level architecture for a video streaming service that must handle millions of concurrent users, specifying choices for database, load balancing, caching, and redundancy.",
+          "unit": "Capstone Design",
+          "marks": 10,
+          "totalMarks": 10,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 3.5,
+          "tag": "must",
+          "evidenceLine": "From your notes - 10 marks",
+          "members": [
+            {
+              "text": "Design a high‑level architecture for a video streaming service that must handle millions of concurrent users, incorporating choices for database, load balancing, caching, and redundancy.",
+              "marks": 10,
+              "year": null,
+              "source": "notes",
+              "unit": "Capstone Design"
+            }
+          ]
+        },
+        {
+          "id": "ec-2",
+          "question": "What are the key differences between monolithic and microservices architectures, and what are two advantages of each?",
+          "unit": "Architecture Comparison",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "must",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Explain the key differences between monolithic and microservices architectures, including at least two advantages of each.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Architecture Compare"
+            }
+          ]
+        },
+        {
+          "id": "ec-3",
+          "question": "What is the serverless model and in which scenario is it preferable to traditional deployments?",
+          "unit": "Serverless Model",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "must",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Describe the serverless model and identify one scenario where it is preferable over traditional deployments.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Serverless Model"
+            }
+          ]
+        },
+        {
+          "id": "ec-4",
+          "question": "Which type of database is suitable for high write throughput and a flexible schema, and why?",
+          "unit": "Database Choice",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "should",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Given a requirement for high write throughput and flexible schema, which type of database would you choose and why?",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Database Choice"
+            }
+          ]
+        },
+        {
+          "id": "ec-6",
+          "question": "What are three load balancing strategies and when is each most effective?",
+          "unit": "Load Balancing",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "should",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Identify three load balancing strategies and discuss when each is most effective.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Load Balancing"
+            }
+          ]
+        },
+        {
+          "id": "ec-7",
+          "question": "How does caching improve system performance and what are two common caching layers used in web applications?",
+          "unit": "Caching Layers",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "should",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Explain how caching can improve system performance and list two common caching layers used in web applications.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Caching Layers"
+            }
+          ]
+        },
+        {
+          "id": "ec-8",
+          "question": "What is the CAP theorem, defining consistency, availability, and partition tolerance, and give an example of a system that prioritises consistency over availability?",
+          "unit": "CAP Theorem",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "should",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Discuss the CAP theorem, defining consistency, availability, and partition tolerance, and give an example of a system that prioritises consistency over availability.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "CAP Theorem"
+            }
+          ]
+        },
+        {
+          "id": "ec-10",
+          "question": "What are the key components of an alerting system and how should alert thresholds be determined?",
+          "unit": "Alerting",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "should",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "What are the key components of an alerting system, and how should alert thresholds be determined?",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Alerting"
+            }
+          ]
+        },
+        {
+          "id": "ec-12",
+          "question": "How do synchronous and asynchronous processing compare in terms of scalability and user experience, and provide one example use‑case for each?",
+          "unit": "Async Processing",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "if_time",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Compare synchronous and asynchronous processing in terms of scalability and user experience, providing one example use‑case for each.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Async Processing"
+            }
+          ]
+        },
+        {
+          "id": "ec-1",
+          "question": "What is system design and what are its primary goals?",
+          "unit": "System Design",
+          "marks": 2,
+          "totalMarks": 2,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 1.9,
+          "tag": "if_time",
+          "evidenceLine": "From your notes - 2 marks",
+          "members": [
+            {
+              "text": "Define system design and list its primary goals.",
+              "marks": 2,
+              "year": null,
+              "source": "notes",
+              "unit": "System Design"
+            }
+          ]
+        },
+        {
+          "id": "ec-9",
+          "question": "What are two essential monitoring metrics for detecting reliability issues in a distributed system?",
+          "unit": "Monitoring",
+          "marks": 2,
+          "totalMarks": 2,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 1.9,
+          "tag": "if_time",
+          "evidenceLine": "From your notes - 2 marks",
+          "members": [
+            {
+              "text": "Describe two monitoring metrics that are essential for detecting reliability issues in a distributed system.",
+              "marks": 2,
+              "year": null,
+              "source": "notes",
+              "unit": "Monitoring"
+            }
+          ]
+        }
+      ],
+      "language": "en",
+      "generatedAt": "2026-12-22T05:37:06.836Z"
+    },
+    "answers": {},
+    "studyStatus": {},
+    "dailyPlan": {
+      "daysLeft": 1,
+      "hasExamDate": true,
+      "triageMode": true,
+      "replanned": false,
+      "dailyMarkTarget": 40,
+      "days": [
+        {
+          "dayNumber": 1,
+          "date": "2026-12-22",
+          "isRevisionDay": false,
+          "questions": [
+            {
+              "id": "ec-11",
+              "question": "Design a high‑level architecture for a video streaming service that must handle millions of concurrent users, specifying choices for database, load balancing, caching, and redundancy.",
+              "unit": "Capstone Design",
+              "marks": 10,
+              "totalMarks": 10,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 3.5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 10 marks",
+              "members": [
+                {
+                  "text": "Design a high‑level architecture for a video streaming service that must handle millions of concurrent users, incorporating choices for database, load balancing, caching, and redundancy.",
+                  "marks": 10,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Capstone Design"
+                }
+              ]
+            },
+            {
+              "id": "ec-5",
+              "question": "What are the steps to design a relational schema for an e‑commerce order system, including at least three tables and their relationships?",
+              "unit": "Data Modeling",
+              "marks": 10,
+              "totalMarks": 10,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 3.5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 10 marks",
+              "members": [
+                {
+                  "text": "Outline the steps to design a relational schema for an e‑commerce order system, mentioning at least three tables and their relationships.",
+                  "marks": 10,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Data Modeling"
+                }
+              ]
+            },
+            {
+              "id": "ec-2",
+              "question": "What are the key differences between monolithic and microservices architectures, and what are two advantages of each?",
+              "unit": "Architecture Comparison",
+              "marks": 5,
+              "totalMarks": 5,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 2.5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "Explain the key differences between monolithic and microservices architectures, including at least two advantages of each.",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Architecture Compare"
+                }
+              ]
+            },
+            {
+              "id": "ec-3",
+              "question": "What is the serverless model and in which scenario is it preferable to traditional deployments?",
+              "unit": "Serverless Model",
+              "marks": 5,
+              "totalMarks": 5,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 2.5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "Describe the serverless model and identify one scenario where it is preferable over traditional deployments.",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Serverless Model"
+                }
+              ]
+            }
+          ],
+          "totalMarks": 30,
+          "estimatedMinutes": 120
+        }
+      ],
+      "totalScheduledQuestions": 4,
+      "totalScheduledMarks": 30,
+      "generatedAt": "2026-12-22T05:37:06.863Z"
+    },
+    "paperPattern": {
+      "paperTotalMarks": 100,
+      "usedPastPapers": false,
+      "hasQuestionBank": false,
+      "hasSyllabus": false,
+      "rankingNote": "No past papers were provided, so questions are ranked by syllabus coverage and marks instead.",
+      "totalExtracted": 12,
+      "units": [
+        "Alerting",
+        "Architecture Comparison",
+        "Async Processing",
+        "CAP Theorem",
+        "Caching Layers",
+        "Capstone Design",
+        "Data Modeling",
+        "Database Choice",
+        "Load Balancing",
+        "Monitoring",
+        "Serverless Model",
+        "System Design"
+      ],
+      "mode": "manual",
+      "preset": "custom",
+      "sections": []
+    },
+    "sourceSessionId": null,
+    "sourceSessionTitle": null
+  },
+  {
+    "id": "cbe743fd-05bd-4658-95e9-da0f2d917d09",
+    "anonymousSessionId": "sv_b90307408e8c41ac8f52626d862abbdd",
+    "subjectName": "Jquery",
+    "examDate": "",
+    "createdAt": "2026-12-22T05:17:58.785Z",
+    "updatedAt": "2026-12-22T05:19:10.240Z",
+    "status": "active",
+    "sources": {
+      "notes": "Slide 1\nIntroduction to jQuery:\njQuery revolutionised web development by transforming complex JavaScript operations into elegant, straightforward code.\nSince its introduction in 2006, this powerful library has become an essential tool in every web developer's arsenal, enabling the creation of dynamic, interactive websites with remarkable ease and efficiency.\nSpeaker notes:\n‹#›\n\nSlide 2\nThe Foundation\nWhy Understanding JavaScript Comes First\nJavaScript is the cornerstone of modern web interactivity, breathing life into static HTML pages.\nIt orchestrates everything from subtle hover effects to complex single-page applications, handling user interactions, manipulating content dynamically, and communicating with servers behind the scenes.\nHowever, vanilla JavaScript presents significant challenges.\nThe language can be notoriously verbose, requiring substantial code for seemingly simple tasks.\nBrowser inconsistencies compound these difficulties—what works perfectly in Chrome might fail in Safari, forcing developers to write conditional code for different environments.\nConsider DOM manipulation: selecting elements, traversing the document tree, modifying attributes, and handling events all require extensive boilerplate code in pure JavaScript.\nA simple task like adding a class to multiple elements or making an AJAX request can quickly balloon into dozens of lines.\nThese challenges aren't merely inconvenient—they slow development, introduce bugs, and create maintenance headaches.\nUnderstanding these pain points illuminates precisely why jQuery emerged as such a transformative solution for the web development community.\nSpeaker notes:\n‹#›\n\nSlide 3\nThe Need for jQuery: \"Write Less, Do More\"\nBorn in 2006\nCreated by John Resig, jQuery emerged as a revolutionary response to JavaScript's complexity, quickly becoming the most popular JavaScript library in history.\nIntelligent Abstraction\njQuery wraps intricate JavaScript operations into intuitive, chainable methods that read almost like natural language, dramatically reducing code complexity.\nCross-Browser Magic\nAutomatically handles browser inconsistencies behind the scenes, allowing developers to write once and run everywhere without compatibility worries.\nIndustry Standard\nTrusted by technology giants including Google, Microsoft, Netflix, and IBM—over 70% of the top websites have incorporated jQuery into their infrastructure.\njQuery's philosophy centres on developer productivity and code elegance.\nBy providing a consistent API that works identically across all browsers, it eliminates the frustrating debugging sessions spent chasing browser-specific quirks.\nThe library's compact size—just 30KB when minified and compressed—means it adds minimal overhead whilst delivering maximum functionality.\nIts extensive documentation and massive community support ensure that solutions to common problems are readily available, accelerating development cycles and reducing time-to-market for web projects.\nSpeaker notes:\n‹#›\n\nSlide 4\nWhat Can jQuery Do?\njQuery's versatility extends across virtually every aspect of front-end development, providing developers with a comprehensive toolkit for creating rich, interactive web experiences. Its capabilities span from basic DOM operations to sophisticated animations and server communication.\nDOM Manipulation & Styling\nEffortlessly select, traverse, modify, and style HTML elements. Change content, attributes, and CSS properties with single-line commands that would require complex vanilla JavaScript.\nEvent Handling\nAttach event listeners for clicks, hovers, form submissions, and custom events with elegant syntax. jQuery normalises event handling across browsers, eliminating compatibility headaches.\nEffects & Animations\nCreate stunning visual effects with built-in methods: fade, slide, animate custom properties, and control timing—all without writing complex animation logic or CSS keyframes.\nSpeaker notes:\n‹#›\n\nSlide 5\nAJAX Communication\nSimplify asynchronous HTTP requests with intuitive AJAX methods. Load data from servers, submit forms, and update page content dynamically without full page refreshes.\nPlugin Ecosystem\nAccess thousands of community-built plugins extending jQuery's functionality: sliders, modals, form validators, data tables, and specialised UI components ready to implement.\nUtility Functions\nLeverage powerful helper methods for array manipulation, object iteration, type checking, and data parsing—common programming tasks made remarkably simple and readable.\n\nSlide 6\nHow jQuery Works: The Basic Syntax\n01\nThe $ Symbol Shortcut\njQuery uses the dollar sign ($) as an alias for the jQuery object, providing a concise entry point to all library functionality. This iconic symbol has become synonymous with jQuery itself.\n02\nSelector Syntax\njQuery employs CSS-style selectors to target HTML elements: $('#id'), $('.class'), $('element'), or complex combinations. This familiar syntax makes element selection intuitive for anyone who knows CSS.\nAction Methods\nOnce elements are selected, chain action methods to manipulate them: .hide(), .show(), .addClass(), .css(), .html(), and hundreds more. Methods can be chained together for powerful one-liners.\nDocument Ready Event\nAll jQuery code executes inside $(document).ready() to ensure the DOM is fully loaded before manipulation. This prevents errors from attempting to access elements that don't yet exist.\n03\n04\nSpeaker notes:\n‹#›\n\nSlide 7\nClassic jQuery Pattern\n$(document).ready(function()\n{ $('p').hide(); // Hides all paragraph elements\n$('#header').css('color', 'blue'); // Styles the header\n$('.button').click(function() {\n$(this).fadeOut(); // Fades out clicked button });\n});\nThis fundamental pattern—select, then act—underpins all jQuery development.\nThe syntax's elegance lies in its readability: code practically documents itself.\nCompare $('p').hide() with the vanilla JavaScript equivalent requiring loops, style manipulation, and display property changes.\njQuery's approach transforms multi-line operations into single, comprehensible statements that both humans and browsers understand instantly.\n\nSlide 8\nSetting Up jQuery in Your Project\nTwo Primary Implementation Methods\nIncorporating jQuery into your web project is straightforward,\nwith two main approaches offering distinct advantages depending on your project requirements,\nhosting environment, and performance considerations.\nLocal Hosting: Download & Self-Host\nProcess: Visit jquery.com/download and download the compressed production version (jquery.min.js).\nPlace this file in your project's assets directory, typically in a folder named 'js' or 'scripts' for\norganisational clarity.\nHTML Integration: Reference jQuery in your HTML document by adding a script tag in the <head>\nsection or just before the closing </body> tag:\n<script src=\"js/jquery.min.js\"></script>\nAdvantages: Complete control over versioning, guaranteed availability even offline, no\ndependency on external services, potential for custom builds with only needed features, and\ncompliance with strict security policies that prohibit external resources.\nConsiderations: Requires managing updates manually, adds to your server's bandwidth usage, and users won't benefit from cached versions they might already have from other websites.\nSpeaker notes:\n‹#›\n\nSlide 9\nCDN Delivery: Content Delivery Network\nProcess: Link directly to jQuery hosted on reliable CDN services like Google,\nMicrosoft, or jQuery's official CDN. Simply copy the CDN script tag into your HTML.\nHTML Integration: Add the CDN link to your <head> or before </body>:\n<script src=\"https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js\">\n</script>\nAdvantages: Dramatically faster load times due to geographically distributed servers, automatic\nbrowser caching across websites, reduced load on your server, professionally maintained and\nmonitored for uptime, and instant access to updates by changing version numbers.\nConsiderations: Requires internet connectivity, introduces a third-party dependency,\nand theoretical privacy concerns (though major CDNs are trustworthy and widely used).\nBest Practice: For production websites, CDN hosting is generally recommended for its performance benefits. However, include a local fallback: test if jQuery loaded from the CDN, and if not, load your local copy. This hybrid approach ensures reliability whilst maximising performance.\n\nSlide 10\nExample: Basic HTML Setup with jQuery CDN\nThis complete HTML template demonstrates proper jQuery implementation using a CDN, showcasing the document structure, jQuery initialisation, and a simple practical example that brings together the concepts we've explored.\nComplete Working Example\n<!DOCTYPE html><html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>jQuery Introduction Example</title>\n<!-- jQuery CDN Link -->\n<script src=\"https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js\"></script>\n<style>\n.highlight { background-color: #325F7B; color: white; padding: 10px; }\nbutton { margin: 10px; padding: 8px 16px; cursor: pointer; }\n</style>\n</head>\n<body>\n<h1>Welcome to jQuery</h1>\n<p id=\"demo\">This paragraph will be manipulated by jQuery.</p>\n<button id=\"hideBtn\">Hide Text</button>\n<button id=\"showBtn\">Show Text</button>\n<button id=\"styleBtn\">Apply Style</button>\n<script>\n$(document).ready(function() { // Hide button functionality\n$('#hideBtn').click(function() {\n$('#demo').fadeOut(); });\n// Show button functionality\n$('#showBtn').click(function() {\n$('#demo').fadeIn(); }); // Style button functionality\n$('#styleBtn').click(function() {\n$('#demo').toggleClass('highlight');\n});\n});\n</script>\n</body>\n</html>\nUnderstanding the Structure\nCDN Link: jQuery is loaded from Google's CDN in the <head> section, ensuring it's available before our custom scripts execute\nDocument Ready: All jQuery code is wrapped in $(document).ready() to prevent errors from premature execution\nEvent Handlers: Three click event handlers demonstrate different jQuery capabilities: fading, visibility control, and class manipulation\nMethod Chaining: Each button uses jQuery's selector syntax ($) followed by an action method (.click, .fadeOut, etc.)\nElement Targeting: ID selectors (#demo, #hideBtn) precisely target specific elements for manipulation\nKey Concepts Demonstrated\nSelectors: $('#demo') selects the paragraph, whilst button selectors target interactive elements.\nEvents: .click() attaches event handlers that execute when users interact with buttons.\nEffects: .fadeOut() and .fadeIn() create smooth animations without complex CSS or JavaScript.\nCSS Manipulation: .toggleClass() adds or removes styling dynamically, demonstrating jQuery's DOM control.\nSpeaker notes:\n‹#›",
+      "notesFileName": "Introduction-to-jQuery.pptx",
+      "syllabus": "",
+      "questionBank": "",
+      "pastPapers": [],
+      "totalMarks": 100
+    },
+    "questions": {
+      "subjectName": "Jquery",
+      "examDate": "",
+      "paperTotalMarks": 100,
+      "usedPastPapers": false,
+      "hasQuestionBank": false,
+      "hasSyllabus": false,
+      "rankingNote": "No past papers were provided, so questions are ranked by syllabus coverage and marks instead.",
+      "totalExtracted": 12,
+      "units": [
+        "Basic Syntax",
+        "CDN Usage",
+        "Cross‑Browser",
+        "Document Ready",
+        "Local Hosting",
+        "Method Chaining",
+        "Selector Comparison",
+        "jQuery Origin",
+        "jQuery Overview"
+      ],
+      "clusters": [
+        {
+          "id": "ec-8",
+          "question": "State key factual details about jQuery, including two core capabilities, the size of the minified library, and two major companies that use it.",
+          "unit": "jQuery Overview",
+          "marks": 2,
+          "totalMarks": 6,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 3,
+          "inSyllabus": false,
+          "priorityScore": 5.7,
+          "tag": "must",
+          "evidenceLine": "From your notes - 2 marks",
+          "members": [
+            {
+              "text": "Identify two core capabilities of jQuery mentioned in the \"What Can jQuery Do?\" slide.",
+              "marks": 2,
+              "year": null,
+              "source": "notes",
+              "unit": "Core Capabilities"
+            },
+            {
+              "text": "State the size of the minified and compressed jQuery library as given in the notes.",
+              "marks": 2,
+              "year": null,
+              "source": "notes",
+              "unit": "Library Size"
+            },
+            {
+              "text": "Name two technology giants that are listed as users of jQuery in the notes.",
+              "marks": 2,
+              "year": null,
+              "source": "notes",
+              "unit": "Industry Users"
+            }
+          ]
+        },
+        {
+          "id": "ec-2",
+          "question": "What are the advantages of delivering jQuery via a CDN and what fallback strategy should be used if the CDN fails?",
+          "unit": "CDN Usage",
+          "marks": 5,
+          "totalMarks": 10,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 2,
+          "inSyllabus": false,
+          "priorityScore": 5,
+          "tag": "must",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "List three advantages of delivering jQuery via a CDN as described in the notes.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "CDN Benefits"
+            },
+            {
+              "text": "Explain the fallback strategy recommended when using a CDN for jQuery, based on the notes.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "CDN Fallback"
+            }
+          ]
+        },
+        {
+          "id": "ec-1",
+          "question": "Why was jQuery created and what challenges of vanilla JavaScript does it address?",
+          "unit": "jQuery Origin",
+          "marks": 10,
+          "totalMarks": 10,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 3.5,
+          "tag": "must",
+          "evidenceLine": "From your notes - 10 marks",
+          "members": [
+            {
+              "text": "Explain why jQuery was created, referencing the specific challenges of vanilla JavaScript that are mentioned in the notes.",
+              "marks": 10,
+              "year": null,
+              "source": "notes",
+              "unit": "jQuery Origin"
+            }
+          ]
+        },
+        {
+          "id": "ec-3",
+          "question": "How can jQuery be self‑hosted locally? List the required steps.",
+          "unit": "Local Hosting",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "should",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Outline the steps to self‑host jQuery locally, as described in the notes.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Local Hosting"
+            }
+          ]
+        },
+        {
+          "id": "ec-4",
+          "question": "What is the purpose of $(document).ready() and what can happen if jQuery code runs before the DOM is fully loaded?",
+          "unit": "Document Ready",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "should",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Describe the purpose of $(document).ready() and explain what could happen if jQuery code runs before the DOM is fully loaded, according to the notes.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Document Ready"
+            }
+          ]
+        },
+        {
+          "id": "ec-5",
+          "question": "Write jQuery code inside a $(document).ready() block that hides all <p> elements.",
+          "unit": "Basic Syntax",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "should",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Write the jQuery code that hides all paragraph elements inside a $(document).ready() block, using the pattern shown in the notes.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Basic Syntax"
+            }
+          ]
+        },
+        {
+          "id": "ec-6",
+          "question": "Provide a jQuery example that chains two methods to select an element with id \"demo\" and add the class \"highlight\".",
+          "unit": "Method Chaining",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "should",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Provide an example that chains two jQuery methods to select an element with id \"demo\" and add the class \"highlight\", following the chaining style shown in the notes.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Method Chaining"
+            }
+          ]
+        },
+        {
+          "id": "ec-7",
+          "question": "Compare the jQuery selector syntax for selecting an element by ID with the equivalent vanilla JavaScript code.",
+          "unit": "Selector Comparison",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "if_time",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Compare the selector syntax for selecting an element by ID in jQuery with the equivalent vanilla JavaScript approach, based on the information provided.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Selector Comparison"
+            }
+          ]
+        },
+        {
+          "id": "ec-9",
+          "question": "How does jQuery handle cross‑browser inconsistencies?",
+          "unit": "Cross‑Browser",
+          "marks": 5,
+          "totalMarks": 5,
+          "yearsAppeared": [],
+          "yearsCount": 0,
+          "occurrences": 1,
+          "inSyllabus": false,
+          "priorityScore": 2.5,
+          "tag": "if_time",
+          "evidenceLine": "From your notes - 5 marks",
+          "members": [
+            {
+              "text": "Discuss how jQuery addresses cross‑browser inconsistencies, citing the points made in the notes.",
+              "marks": 5,
+              "year": null,
+              "source": "notes",
+              "unit": "Cross‑Browser"
+            }
+          ]
+        }
+      ],
+      "language": "en",
+      "generatedAt": "2026-12-22T05:17:58.781Z"
+    },
+    "answers": {
+      "ec-3::en": {
+        "questionId": "ec-3",
+        "question": "How can jQuery be self‑hosted locally? List the required steps.",
+        "marks": 5,
+        "coverage": "full",
+        "missingParts": [],
+        "formatType": "medium_structured",
+        "intro": "jQuery can be self‑hosted by downloading the library and referencing it locally in your project.",
+        "sections": [
+          {
+            "heading": "Required Steps to Self‑Host jQuery",
+            "content": "To host jQuery locally you need to obtain the file and link it in your HTML page.",
+            "points": [
+              "Visit jquery.com/download and download the compressed production version (jquery.min.js).",
+              "Place the downloaded file in your project’s assets directory, typically a folder named “js” or “scripts”.",
+              "Add a script tag in the <head> or before the closing </body> tag that references the local file, e.g., <script src=\"js/jquery.min.js\"></script>.",
+              "Manage updates manually and control versioning as needed."
+            ],
+            "sourceQuote": "Process: Visit jquery.com/download and download the compressed production version (jquery.min.js)."
+          }
+        ],
+        "diagramText": null,
+        "table": null,
+        "example": null,
+        "conclusion": null,
+        "sourceQuote": "Local Hosting: Download & Self‑Host",
+        "language": "en",
+        "generatedAt": "2026-12-22T05:18:42.612Z"
+      },
+      "ec-2::en": {
+        "questionId": "ec-2",
+        "question": "What are the advantages of delivering jQuery via a CDN and what fallback strategy should be used if the CDN fails?",
+        "marks": 5,
+        "coverage": "full",
+        "missingParts": [],
+        "formatType": "medium_structured",
+        "intro": "Delivering jQuery via a CDN gives performance and reliability benefits, and a simple fallback can guarantee functionality if the CDN is unreachable.",
+        "sections": [
+          {
+            "heading": "Advantages and Fallback Strategy",
+            "content": "Using a CDN for jQuery speeds up delivery and reduces dependence on your own server, while a local fallback ensures the library is still available when the CDN fails.",
+            "points": [
+              "Dramatically faster load times due to geographically distributed servers",
+              "Automatic browser caching across websites",
+              "Reduced load on your server",
+              "Professionally maintained and monitored for uptime",
+              "Test if jQuery loaded from the CDN and, if not, load your local copy"
+            ],
+            "sourceQuote": "Advantages: Dramatically faster load times due to geographically distributed servers, automatic browser caching across websites, reduced load on your server, professionally maintained and monitored for uptime, and instant access to updates by changing version numbers."
+          }
+        ],
+        "diagramText": null,
+        "table": null,
+        "example": "<!DOCTYPE html><html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\"> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>jQuery Introduction Example</title>\n<!-- jQuery CDN Link -->\n<script src=\"https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js\"></script>\n</head>\n<body>\n<h1>Welcome to jQuery</h1>\n<p id=\"demo\">This paragraph will be manipulated by jQuery.</p>\n<!-- local fallback script could be added here -->\n</body>\n</html>",
+        "conclusion": null,
+        "sourceQuote": "Process: Link directly to jQuery hosted on reliable CDN services like Google, Microsoft, or jQuery's official CDN.",
+        "language": "en",
+        "generatedAt": "2026-12-22T05:19:10.237Z"
+      }
+    },
+    "studyStatus": {
+      "ec-8": "know"
+    },
+    "dailyPlan": {
+      "daysLeft": 7,
+      "hasExamDate": false,
+      "triageMode": false,
+      "replanned": false,
+      "dailyMarkTarget": 40,
+      "days": [
+        {
+          "dayNumber": 1,
+          "date": "2026-12-22",
+          "isRevisionDay": false,
+          "questions": [
+            {
+              "id": "ec-1",
+              "question": "Why was jQuery created and what challenges of vanilla JavaScript does it address?",
+              "unit": "jQuery Origin",
+              "marks": 10,
+              "totalMarks": 10,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 3.5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 10 marks",
+              "members": [
+                {
+                  "text": "Explain why jQuery was created, referencing the specific challenges of vanilla JavaScript that are mentioned in the notes.",
+                  "marks": 10,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "jQuery Origin"
+                }
+              ]
+            },
+            {
+              "id": "ec-2",
+              "question": "What are the advantages of delivering jQuery via a CDN and what fallback strategy should be used if the CDN fails?",
+              "unit": "CDN Usage",
+              "marks": 5,
+              "totalMarks": 10,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 2,
+              "inSyllabus": false,
+              "priorityScore": 5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "List three advantages of delivering jQuery via a CDN as described in the notes.",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "CDN Benefits"
+                },
+                {
+                  "text": "Explain the fallback strategy recommended when using a CDN for jQuery, based on the notes.",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "CDN Fallback"
+                }
+              ]
+            },
+            {
+              "id": "ec-8",
+              "question": "State key factual details about jQuery, including two core capabilities, the size of the minified library, and two major companies that use it.",
+              "unit": "jQuery Overview",
+              "marks": 2,
+              "totalMarks": 6,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 3,
+              "inSyllabus": false,
+              "priorityScore": 5.7,
+              "tag": "must",
+              "evidenceLine": "From your notes - 2 marks",
+              "members": [
+                {
+                  "text": "Identify two core capabilities of jQuery mentioned in the \"What Can jQuery Do?\" slide.",
+                  "marks": 2,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Core Capabilities"
+                },
+                {
+                  "text": "State the size of the minified and compressed jQuery library as given in the notes.",
+                  "marks": 2,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Library Size"
+                },
+                {
+                  "text": "Name two technology giants that are listed as users of jQuery in the notes.",
+                  "marks": 2,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Industry Users"
+                }
+              ]
+            },
+            {
+              "id": "ec-5",
+              "question": "Write jQuery code inside a $(document).ready() block that hides all <p> elements.",
+              "unit": "Basic Syntax",
+              "marks": 5,
+              "totalMarks": 5,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 2.5,
+              "tag": "should",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "Write the jQuery code that hides all paragraph elements inside a $(document).ready() block, using the pattern shown in the notes.",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Basic Syntax"
+                }
+              ]
+            },
+            {
+              "id": "ec-4",
+              "question": "What is the purpose of $(document).ready() and what can happen if jQuery code runs before the DOM is fully loaded?",
+              "unit": "Document Ready",
+              "marks": 5,
+              "totalMarks": 5,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 2.5,
+              "tag": "should",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "Describe the purpose of $(document).ready() and explain what could happen if jQuery code runs before the DOM is fully loaded, according to the notes.",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Document Ready"
+                }
+              ]
+            },
+            {
+              "id": "ec-3",
+              "question": "How can jQuery be self‑hosted locally? List the required steps.",
+              "unit": "Local Hosting",
+              "marks": 5,
+              "totalMarks": 5,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 2.5,
+              "tag": "should",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "Outline the steps to self‑host jQuery locally, as described in the notes.",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Local Hosting"
+                }
+              ]
+            },
+            {
+              "id": "ec-6",
+              "question": "Provide a jQuery example that chains two methods to select an element with id \"demo\" and add the class \"highlight\".",
+              "unit": "Method Chaining",
+              "marks": 5,
+              "totalMarks": 5,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 2.5,
+              "tag": "should",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "Provide an example that chains two jQuery methods to select an element with id \"demo\" and add the class \"highlight\", following the chaining style shown in the notes.",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Method Chaining"
+                }
+              ]
+            },
+            {
+              "id": "ec-9",
+              "question": "How does jQuery handle cross‑browser inconsistencies?",
+              "unit": "Cross‑Browser",
+              "marks": 5,
+              "totalMarks": 5,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 2.5,
+              "tag": "if_time",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "Discuss how jQuery addresses cross‑browser inconsistencies, citing the points made in the notes.",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Cross‑Browser"
+                }
+              ]
+            }
+          ],
+          "totalMarks": 42,
+          "estimatedMinutes": 168
+        },
+        {
+          "dayNumber": 2,
+          "date": "2026-12-23",
+          "isRevisionDay": false,
+          "questions": [
+            {
+              "id": "ec-7",
+              "question": "Compare the jQuery selector syntax for selecting an element by ID with the equivalent vanilla JavaScript code.",
+              "unit": "Selector Comparison",
+              "marks": 5,
+              "totalMarks": 5,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 2.5,
+              "tag": "if_time",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "Compare the selector syntax for selecting an element by ID in jQuery with the equivalent vanilla JavaScript approach, based on the information provided.",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Selector Comparison"
+                }
+              ]
+            }
+          ],
+          "totalMarks": 5,
+          "estimatedMinutes": 20
+        },
+        {
+          "dayNumber": 3,
+          "date": "2026-12-24",
+          "isRevisionDay": false,
+          "questions": [],
+          "totalMarks": 0,
+          "estimatedMinutes": 0
+        },
+        {
+          "dayNumber": 4,
+          "date": "2026-12-25",
+          "isRevisionDay": false,
+          "questions": [],
+          "totalMarks": 0,
+          "estimatedMinutes": 0
+        },
+        {
+          "dayNumber": 5,
+          "date": "2026-12-26",
+          "isRevisionDay": false,
+          "questions": [],
+          "totalMarks": 0,
+          "estimatedMinutes": 0
+        },
+        {
+          "dayNumber": 6,
+          "date": "2026-12-27",
+          "isRevisionDay": false,
+          "questions": [],
+          "totalMarks": 0,
+          "estimatedMinutes": 0
+        },
+        {
+          "dayNumber": 7,
+          "date": "2026-12-28",
+          "isRevisionDay": true,
+          "questions": [
+            {
+              "id": "ec-8",
+              "question": "State key factual details about jQuery, including two core capabilities, the size of the minified library, and two major companies that use it.",
+              "unit": "jQuery Overview",
+              "marks": 2,
+              "totalMarks": 6,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 3,
+              "inSyllabus": false,
+              "priorityScore": 5.7,
+              "tag": "must",
+              "evidenceLine": "From your notes - 2 marks",
+              "members": [
+                {
+                  "text": "Identify two core capabilities of jQuery mentioned in the \"What Can jQuery Do?\" slide.",
+                  "marks": 2,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Core Capabilities"
+                },
+                {
+                  "text": "State the size of the minified and compressed jQuery library as given in the notes.",
+                  "marks": 2,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Library Size"
+                },
+                {
+                  "text": "Name two technology giants that are listed as users of jQuery in the notes.",
+                  "marks": 2,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "Industry Users"
+                }
+              ]
+            },
+            {
+              "id": "ec-2",
+              "question": "What are the advantages of delivering jQuery via a CDN and what fallback strategy should be used if the CDN fails?",
+              "unit": "CDN Usage",
+              "marks": 5,
+              "totalMarks": 10,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 2,
+              "inSyllabus": false,
+              "priorityScore": 5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 5 marks",
+              "members": [
+                {
+                  "text": "List three advantages of delivering jQuery via a CDN as described in the notes.",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "CDN Benefits"
+                },
+                {
+                  "text": "Explain the fallback strategy recommended when using a CDN for jQuery, based on the notes.",
+                  "marks": 5,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "CDN Fallback"
+                }
+              ]
+            },
+            {
+              "id": "ec-1",
+              "question": "Why was jQuery created and what challenges of vanilla JavaScript does it address?",
+              "unit": "jQuery Origin",
+              "marks": 10,
+              "totalMarks": 10,
+              "yearsAppeared": [],
+              "yearsCount": 0,
+              "occurrences": 1,
+              "inSyllabus": false,
+              "priorityScore": 3.5,
+              "tag": "must",
+              "evidenceLine": "From your notes - 10 marks",
+              "members": [
+                {
+                  "text": "Explain why jQuery was created, referencing the specific challenges of vanilla JavaScript that are mentioned in the notes.",
+                  "marks": 10,
+                  "year": null,
+                  "source": "notes",
+                  "unit": "jQuery Origin"
+                }
+              ]
+            }
+          ],
+          "totalMarks": 17,
+          "estimatedMinutes": 30
+        }
+      ],
+      "totalScheduledQuestions": 9,
+      "totalScheduledMarks": 47,
+      "generatedAt": "2026-12-22T05:17:58.785Z"
+    },
+    "paperPattern": {
+      "paperTotalMarks": 100,
+      "usedPastPapers": false,
+      "hasQuestionBank": false,
+      "hasSyllabus": false,
+      "rankingNote": "No past papers were provided, so questions are ranked by syllabus coverage and marks instead.",
+      "totalExtracted": 12,
+      "units": [
+        "Basic Syntax",
+        "CDN Usage",
+        "Cross‑Browser",
+        "Document Ready",
+        "Local Hosting",
+        "Method Chaining",
+        "Selector Comparison",
+        "jQuery Origin",
+        "jQuery Overview"
+      ],
+      "mode": "manual",
+      "preset": "custom",
+      "sections": []
+    },
+    "sourceSessionId": null,
+    "sourceSessionTitle": null
+  },
+  {
     "id": "569c4b5a-8bdc-46b5-9bc8-4972f40c54e4",
     "anonymousSessionId": "sv_b90307408e8c41ac8f52626d862abbdd",
     "subjectName": "System Design: From Requirements to Reliable Systems",

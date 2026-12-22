@@ -12,10 +12,12 @@ import {
 import {
   doubtThreadKey,
   type DocVersion,
+  type LessonProgress,
   type SessionSummary,
   type TargetRef,
   type WorkspaceSession,
 } from '../src/types/workspace.js';
+import type { NodeLesson } from '../src/schemas/learning.js';
 import {
   deleteWorkspaceSessionFromFile,
   loadWorkspaceSessionsFromFile,
@@ -51,8 +53,49 @@ import {
   parseWeekNavigation,
 } from './curriculum.js';
 import { isGreetingInput } from './workspace.js';
+import {
+  collectCoveredTopics,
+  isNextPartPrompt,
+  TOTAL_PLANNED_PARTS,
+} from './lessonParts.js';
 
 const MAX_SOURCE_CHARS = 120000;
+
+function progressKey(roadmapId: string, nodeId: string): string {
+  return `${roadmapId}::${nodeId}`;
+}
+
+/** Save per-node part progress and reuse the verified sources for later parts. */
+function recordLessonProgress(session: WorkspaceSession, nodeId: string, lesson: NodeLesson): void {
+  if (!session.roadmap) return;
+  const key = progressKey(session.roadmap.id, nodeId);
+  const prev = session.lessonProgress?.[key];
+  const covered = Array.from(
+    new Set([...(prev?.coveredTopics ?? []), ...collectCoveredTopics(lesson)])
+  ).slice(-30);
+  const entry: LessonProgress = {
+    currentPart: lesson.part,
+    totalPlannedParts: lesson.totalParts,
+    coveredTopics: covered,
+    citedSourceIds: lesson.sources.map((s) => s.id),
+    lastAnchorSummary: lesson.mentalModel.slice(0, 240),
+    sources: lesson.sources,
+    updatedAt: new Date().toISOString(),
+  };
+  session.lessonProgress = { ...(session.lessonProgress ?? {}), [key]: entry };
+}
+
+function nextPartFor(session: WorkspaceSession, nodeId: string): number {
+  if (!session.roadmap) return 1;
+  const key = progressKey(session.roadmap.id, nodeId);
+  const progress = session.lessonProgress?.[key];
+  const history = session.nodeLessons?.[nodeId] ?? [];
+  const last = history[history.length - 1];
+  const current = progress?.currentPart ?? last?.part ?? 0;
+  if (current <= 0) return 1;
+  if (current >= TOTAL_PLANNED_PARTS) return 1;
+  return current + 1;
+}
 
 /** Fill the new learning-flow fields on sessions loaded from older stores. */
 function ensureSessionShape(session: WorkspaceSession): WorkspaceSession {
@@ -60,6 +103,7 @@ function ensureSessionShape(session: WorkspaceSession): WorkspaceSession {
   if (!Array.isArray(session.doubts)) session.doubts = [];
   if (!Array.isArray(session.attempts)) session.attempts = [];
   if (!session.nodeLessons) session.nodeLessons = {};
+  if (!session.lessonProgress || typeof session.lessonProgress !== 'object') session.lessonProgress = {};
   if (!Array.isArray(session.chatMessages)) session.chatMessages = [];
   if (!Array.isArray(session.doubtThreads)) session.doubtThreads = [];
   if (session.roadmap) session.roadmap = normalizeRoadmapStatuses(session.roadmap);
@@ -680,6 +724,7 @@ export function registerWorkspaceRoutes(
         nodeId,
         roadmapId: (req.body as { roadmapId?: string } | undefined)?.roadmapId || session.roadmap?.id || '',
         mode: (req.body as { mode?: string } | undefined)?.mode || session.mode || 'learning',
+        part: (req.body as { part?: number } | undefined)?.part,
       });
       if (!parsed.success) {
         return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid lesson request.' });
@@ -700,15 +745,26 @@ export function registerWorkspaceRoutes(
       if (entry.node.status !== 'completed') {
         session.roadmap = applyNodeTransition(session.roadmap, nodeId, 'start');
       }
+      const history = session.nodeLessons?.[nodeId] ?? [];
+      const key = progressKey(session.roadmap.id, nodeId);
+      const prevProgress = session.lessonProgress?.[key];
+      const lastLesson = history[history.length - 1];
+      const requestedPart = parsed.data.part;
+      const part = requestedPart ?? (history.length > 0 ? nextPartFor(session, nodeId) : 1);
+      const cycled = part === 1 && (prevProgress?.currentPart ?? 0) >= TOTAL_PLANNED_PARTS;
       const lesson = await generateNodeLesson({
         node: entry.node,
         roadmap: session.roadmap,
         mode: parsed.data.mode,
         prompt: session.prompt,
+        part,
+        coveredTopics: cycled ? [] : prevProgress?.coveredTopics ?? [],
+        previousSummary: lastLesson ? `${lastLesson.partTitle || lastLesson.title}: ${lastLesson.mentalModel}` : undefined,
+        previousSources: prevProgress?.sources ?? lastLesson?.sources ?? [],
       });
       // Non-destructive: keep earlier lessons for this node and append the new one.
-      const history = session.nodeLessons?.[nodeId] ?? [];
       session.nodeLessons = { ...(session.nodeLessons || {}), [nodeId]: [...history, lesson] };
+      recordLessonProgress(session, nodeId, lesson);
       session.activeNodeId = nodeId;
       session.mode = parsed.data.mode;
       session.updatedAt = new Date().toISOString();
@@ -805,8 +861,10 @@ export function registerWorkspaceRoutes(
             roadmap: session.roadmap!,
             mode,
             prompt: session.prompt,
+            part: 1,
           });
           session.nodeLessons = { ...(session.nodeLessons || {}), [nodeId]: [lesson] };
+          recordLessonProgress(session, nodeId, lesson);
           return { openedNow: true, nodeTitle: fresh.title };
         }
         return { openedNow: false, nodeTitle: fresh.title };
@@ -819,6 +877,7 @@ export function registerWorkspaceRoutes(
         ? session.roadmap?.weeks.find((w) => w.week === requestedWeek) ?? null
         : null;
       const studentAsk = session.roadmap && activeNodeId && isStudyContinuePrompt(message);
+      const wantsNextPart = session.roadmap && activeNodeId && isNextPartPrompt(message);
       if (weekTarget) {
         const nodes = weekTarget.days.flatMap((d) => d.nodes);
         const target =
@@ -832,6 +891,32 @@ export function registerWorkspaceRoutes(
           replyText = `Week ${weekTarget.week}: ${weekTitle}. Active node is ${target.id.toUpperCase()} ${opened.nodeTitle}${opened.openedNow ? '. Lesson opened.' : '.'}`;
         } else {
           replyText = `Week ${weekTarget.week} has no nodes yet.`;
+        }
+      } else if (wantsNextPart) {
+        const entry = findRoadmapNode(session.roadmap, activeNodeId);
+        const history = session.nodeLessons?.[activeNodeId] ?? [];
+        if (!entry || history.length === 0) {
+          const opened = await openOrTeachNode(activeNodeId);
+          replyText = `Opened Part 1 for ${activeNodeId.toUpperCase()} ${opened.nodeTitle}.`;
+        } else {
+          const key = progressKey(session.roadmap!.id, activeNodeId);
+          const progress = session.lessonProgress?.[key];
+          const last = history[history.length - 1];
+          const nextPart = nextPartFor(session, activeNodeId);
+          const cycled = nextPart === 1 && (progress?.currentPart ?? last.part ?? 0) >= TOTAL_PLANNED_PARTS;
+          const lesson = await generateNodeLesson({
+            node: entry.node,
+            roadmap: session.roadmap!,
+            mode,
+            prompt: session.prompt,
+            part: nextPart,
+            coveredTopics: cycled ? [] : progress?.coveredTopics ?? [],
+            previousSummary: `${last.partTitle || last.title}: ${last.mentalModel}`,
+            previousSources: progress?.sources ?? last.sources ?? [],
+          });
+          session.nodeLessons = { ...(session.nodeLessons || {}), [activeNodeId]: [...history, lesson] };
+          recordLessonProgress(session, activeNodeId, lesson);
+          replyText = `Part ${lesson.part} of ${lesson.totalParts}: ${lesson.partTitle || lesson.title}. It is open above with its sources.`;
         }
       } else if (studentAsk) {
         const opened = await openOrTeachNode(activeNodeId);

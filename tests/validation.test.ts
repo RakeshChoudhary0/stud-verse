@@ -13,6 +13,7 @@ import {
   StudySessionWriteSchema,
 } from '../src/schemas/learning.js';
 import { computeBackoffDelayMs } from '../server/ai.js';
+import { enforceGrounding, sanitizeHttpsUrl } from '../server/grounding.js';
 
 test('data write schemas reject invalid payloads', () => {
   assert.equal(StudySessionWriteSchema.safeParse({ title: 123 }).success, false);
@@ -58,4 +59,91 @@ test('429 backoff grows and stays capped', () => {
   const retryAfter = computeBackoffDelayMs(1, 4000);
   assert.ok(retryAfter >= 4000 && retryAfter < 4300);
   assert.ok(computeBackoffDelayMs(50) <= 8000);
+});
+
+test('node lesson schema accepts sources, groundingStatus and furtherReading with safe defaults', () => {
+  const base = {
+    nodeId: 'node-1',
+    roadmapId: 'rm-1',
+    title: 'Caching',
+    mentalModel: 'Think of a cache. [S1]',
+    failureModes: [{ name: 'Stampede', description: 'Many rebuilds.', example: 'Hot key expires.' }],
+    architectureNotes: ['Cache aside. [S1]'],
+    selfCheck: { question: 'What is a stampede?', answer: 'Many concurrent rebuilds.' },
+    generatedAt: new Date().toISOString(),
+  };
+  const parsed = NodeLessonSchema.parse(base);
+  assert.equal(parsed.part, 1);
+  assert.equal(parsed.totalParts, 3);
+  assert.deepEqual(parsed.sources, []);
+  assert.equal(parsed.groundingStatus, 'model_only');
+  assert.deepEqual(parsed.furtherReading, []);
+
+  const full = NodeLessonSchema.parse({
+    ...base,
+    part: 2,
+    partTitle: 'Failure modes',
+    sources: [{
+      id: 'S1',
+      title: 'Caching overview',
+      url: 'https://en.wikipedia.org/wiki/Cache_stampede',
+      domain: 'en.wikipedia.org',
+      snippetOrClaim: 'A stampede happens when a cache expires.',
+      coveredSections: ['Core concepts'],
+      retrievedAt: new Date().toISOString(),
+    }],
+    groundingStatus: 'grounded',
+    furtherReading: [{ title: 'Cache docs', type: 'docs', url: 'https://example.com/docs', note: 'Read limits.' }],
+  });
+  assert.equal(full.sources.length, 1);
+  assert.equal(full.groundingStatus, 'grounded');
+  assert.equal(full.furtherReading[0].type, 'docs');
+  assert.equal(NodeLessonSchema.safeParse({ ...base, groundingStatus: 'invented' }).success, false);
+});
+
+test('URL sanitization allows only clean public https links', () => {
+  assert.equal(sanitizeHttpsUrl('https://en.wikipedia.org/wiki/Caching'), 'https://en.wikipedia.org/wiki/Caching');
+  assert.equal(sanitizeHttpsUrl('http://en.wikipedia.org/wiki/Caching'), null);
+  assert.equal(sanitizeHttpsUrl('javascript:alert(1)'), null);
+  assert.equal(sanitizeHttpsUrl('https://localhost/secret'), null);
+  assert.equal(sanitizeHttpsUrl('https://127.0.0.1/admin'), null);
+  assert.equal(sanitizeHttpsUrl('https://user:pass@example.com/x'), null);
+  assert.equal(sanitizeHttpsUrl('ftp://example.com/file'), null);
+});
+
+test('grounding strips unknown citations and unverified URLs', () => {
+  const retrieved = [{
+    id: 'S1',
+    title: 'Cache stampede',
+    url: 'https://en.wikipedia.org/wiki/Cache_stampede',
+    domain: 'en.wikipedia.org',
+    snippetOrClaim: 'A cache stampede is a type of failure.',
+    coveredSections: [],
+    retrievedAt: new Date().toISOString(),
+  }];
+  const lesson = NodeLessonSchema.parse({
+    nodeId: 'node-1',
+    roadmapId: 'rm-1',
+    title: 'Caching',
+    mentalModel: 'A stampede overloads the DB [S1][S9]. See https://invented.example.com/x',
+    failureModes: [{ name: 'Stampede', description: 'Many rebuilds.', example: 'Hot key expires.' }],
+    architectureNotes: ['Model reasoning: single-flight fill helps.'],
+    rawSources: [{ title: 'Made up', quote: 'q', url: 'https://invented.example.com/x' }],
+    furtherReading: [
+      { title: 'Invented link', type: 'docs', url: 'https://invented.example.com/x', note: '' },
+      { title: 'A book on caching', type: 'book', note: 'Read chapter 1.' },
+    ],
+    selfCheck: { question: 'What is a stampede?', answer: 'Many concurrent rebuilds.' },
+    generatedAt: new Date().toISOString(),
+  });
+  const result = enforceGrounding({ lesson, retrieved });
+  assert.equal(result.groundingStatus, 'grounded');
+  assert.deepEqual(result.citedIds, ['S1']);
+  assert.match(result.lesson.mentalModel, /\[S1\]/);
+  assert.doesNotMatch(result.lesson.mentalModel, /\[S9\]/);
+  assert.doesNotMatch(result.lesson.mentalModel, /invented\.example\.com/);
+  assert.equal(result.lesson.sources.length, 1);
+  assert.equal(result.lesson.rawSources[0].url, '');
+  assert.ok(result.lesson.furtherReading.some((r) => r.title === 'A book on caching' && !r.url));
+  assert.ok(result.lesson.furtherReading.every((r) => !r.url || r.url === 'https://en.wikipedia.org/wiki/Cache_stampede'));
 });

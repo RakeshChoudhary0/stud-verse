@@ -14,7 +14,7 @@ Learning Path and Exam Path use the **same roadmap node IDs**. Exam Path adds ex
 - **Frontend**: React 19, TypeScript, Tailwind CSS v4, Lucide React, Recharts, Vite 8
 - **PDF/DOCX extraction**: `pdfjs-dist`, `mammoth`, `jszip` (client-side)
 - **Backend**: Express + TypeScript (`server.ts`)
-- **AI**: Google Gemini API (`@google/genai` Interactions API, server-side only)
+- **AI**: server-side LLM router (Groq, Gemini, NVIDIA, Grok via env keys; local fallback when no key works)
 - **Persistence**: local `data/*.json` file store by default; optional Supabase PostgreSQL (`supabase/schema.sql`) with automatic local fallback
 
 ## Setup
@@ -71,7 +71,7 @@ npm run build     # production client bundle
 - Every record is scoped to `anonymous_session_id` on the server. Client-supplied IDs are checked against the existing row owner before any update or upsert, so a caller cannot overwrite or hijack another session's row.
 - `/api/data/*` write routes and `/api/ai/*` routes validate input with Zod. AI, session, and data routes are rate limited per anonymous ID (or IP).
 - JSON bodies are limited to 2 MB by default. The handwriting OCR route accepts larger image payloads with an explicit 30 MB limit.
-- Gemini retries HTTP 429 responses with exponential backoff and jitter.
+- The LLM router retries HTTP 429 responses with exponential backoff and jitter.
 - **Do not expose this server to the public internet without adding real authentication and a shared rate limiter** (for example at a reverse proxy).
 
 ## Data storage notes
@@ -81,7 +81,10 @@ npm run build     # production client bundle
 
 ## AI notes
 - All AI output is validated with Zod before use. Roadmaps are strictly validated as `weeks[] → days[] → nodes[]` with stable node IDs.
-- If the Gemini key is missing or a call fails, roadmap, lesson, doubt, and exam-sprint endpoints fall back to deterministic local content.
+- If no LLM key works, roadmap, lesson, doubt, and exam-sprint endpoints fall back to deterministic local content.
+
+## Grounded multi-part lessons
+Node lessons come in 3 parts (core concepts, failure and debugging, hands-on lab). Before Part 1, the server retrieves live sources (Wikipedia + DuckDuckGo, no key needed) and checks every URL is clean https. Lesson text cites sources with `[S#]`; unknown citations and unverified links are removed. Each part records `lessonProgress` per roadmap node, and "Lets move Forward.." or the Continue button opens the next part with the same sources. Set `GROUNDING_DISABLED=1` to turn retrieval off for offline tests.
 - AI-generated content may contain errors. Verify with your notes.
 
 ## Demo-safe sample mode

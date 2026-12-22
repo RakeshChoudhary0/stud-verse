@@ -5,7 +5,10 @@ import {
   type Roadmap,
   type TopicNode,
 } from '../src/schemas/learning.js';
-import { enforceGrounding, type RetrievedSource } from './grounding.js';
+import { z } from 'zod';
+import { runStructuredInteraction } from './ai.js';
+import { hasAnyProvider } from './llm/providers.js';
+import { enforceGrounding, retrieveSources, type RetrievedSource } from './grounding.js';
 
 export const TOTAL_PLANNED_PARTS = 3;
 
@@ -107,7 +110,7 @@ function fallbackPartContent(
 export function fallbackLesson(
   node: TopicNode,
   roadmap: Roadmap,
-  mode: 'learning' | 'exam',
+  _mode: 'learning' | 'exam',
   opts: { part?: number; sources?: LessonSource[] } = {}
 ): NodeLesson {
   const part = Math.max(1, Math.min(TOTAL_PLANNED_PARTS, opts.part ?? 1));
@@ -169,4 +172,101 @@ export function fallbackLesson(
     generatedAt: new Date().toISOString(),
   });
   return enforceGrounding({ lesson: draft, retrieved: sources as RetrievedSource[] }).lesson;
+}
+
+export async function generateNodeLesson(args: {
+  node: TopicNode;
+  roadmap: Roadmap;
+  mode: 'learning' | 'exam';
+  prompt?: string;
+  part?: number;
+  coveredTopics?: string[];
+  previousSummary?: string;
+  previousSources?: LessonSource[];
+}): Promise<NodeLesson> {
+  const { node, roadmap, mode } = args;
+  const part = Math.max(1, Math.min(TOTAL_PLANNED_PARTS, args.part ?? 1));
+  const covered = (args.coveredTopics ?? []).filter(Boolean).slice(-20);
+  let retrieved: RetrievedSource[] = (args.previousSources ?? [])
+    .filter((s) => Boolean(s.url))
+    .map((s, i) => ({ ...s, id: `S${i + 1}` }));
+  if (retrieved.length === 0) {
+    try {
+      retrieved = await retrieveSources(`${node.title} ${roadmap.title.replace(/\s+—.*$/, '')}`);
+    } catch {
+      retrieved = [];
+    }
+  }
+  const fallback = () => fallbackLesson(node, roadmap, mode, { part, sources: retrieved });
+  if (!hasAnyProvider(process.env)) return fallback();
+  const sourceBlock =
+    retrieved.length > 0
+      ? retrieved.map((s) => `[${s.id}] ${s.title} (${s.url}) — ${s.snippetOrClaim || 'No snippet.'}`).join('\n')
+      : 'No sources were retrieved. Do not cite [S#]. Mark inference with "Model reasoning:".';
+  const partInstruction =
+    part === 1
+      ? 'Part 1 of 3: core concepts, architecture/data flow, one concrete example or code, and trade-offs.'
+      : part === 2
+        ? 'Part 2 of 3: failure modes, edge cases, debugging and observability. Do not repeat topics from earlier parts.'
+        : 'Part 3 of 3: hands-on lab, exam/interview angle, and one pin-ready self-check question. Do not repeat earlier parts.';
+  try {
+    const raw = await runStructuredInteraction({
+      task: 'node_lesson',
+      systemInstruction:
+        'You are Studyverse, a rigorous teacher. Return one strict JSON lesson part for the requested roadmap node. Put [S#] citations after factual claims, benchmarks, protocol details and code patterns, using only the supplied source ids. If a claim is not from a source, write "Model reasoning:" before it. Never invent URLs. Keep the total lesson scannable in under two minutes.',
+      prompt: `Roadmap: ${roadmap.title}. Node ID: ${node.id}. Node title: "${node.title}". Summary: ${node.summary || ''}. Mode: ${mode}.
+${partInstruction}
+Already covered in earlier parts (do not repeat): ${covered.length > 0 ? covered.join('; ') : 'none'}.
+Earlier part summary: ${args.previousSummary || 'none'}.
+Sources:
+${sourceBlock}
+Return JSON: { title, partTitle, mentalModel, sections: [{heading, body}], failureModes: [{name, description, example, mitigation}], architectureNotes: [strings], codeExamples: [{language, code, explanation, config}], rawSources: [{title, quote, url}], selfCheck: {question, options, answer, explanation}, furtherReading: [{title, type, url, note}] }. Set rawSources urls and furtherReading urls to empty unless the URL is listed above.`,
+      schema: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          partTitle: { type: 'string' },
+          mentalModel: { type: 'string' },
+          sections: { type: 'array', items: { type: 'object', properties: { heading: { type: 'string' }, body: { type: 'string' } }, required: ['heading', 'body'] } },
+          failureModes: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, description: { type: 'string' }, example: { type: 'string' }, mitigation: { type: 'string' } }, required: ['name', 'description', 'example', 'mitigation'] } },
+          architectureNotes: { type: 'array', items: { type: 'string' } },
+          codeExamples: { type: 'array', items: { type: 'object', properties: { language: { type: 'string' }, code: { type: 'string' }, explanation: { type: 'string' }, config: { type: 'boolean' } }, required: ['language', 'code', 'explanation'] } },
+          rawSources: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, quote: { type: 'string' }, url: { type: 'string' } }, required: ['title', 'quote', 'url'] } },
+          selfCheck: { type: 'object', properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' } }, answer: { type: 'string' }, explanation: { type: 'string' } }, required: ['question', 'options', 'answer', 'explanation'] },
+          furtherReading: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, type: { type: 'string' }, url: { type: 'string' }, note: { type: 'string' } }, required: ['title', 'type', 'url', 'note'] } },
+        },
+        required: ['title', 'mentalModel', 'failureModes', 'architectureNotes', 'codeExamples', 'rawSources', 'selfCheck'],
+      },
+      validator: z.object({
+        title: z.string().min(1),
+        partTitle: z.string().default(''),
+        mentalModel: z.string().min(1),
+        sections: z.array(z.object({ heading: z.string().min(1), body: z.string().min(1) })).default([]),
+        failureModes: z.array(z.object({ name: z.string().min(1), description: z.string().min(1), example: z.string().default(''), mitigation: z.string().default('') })).min(1),
+        architectureNotes: z.array(z.string().min(1)).min(1),
+        codeExamples: z.array(z.object({ language: z.string().min(1), code: z.string().min(1), explanation: z.string().default(''), config: z.boolean().optional() })).default([]),
+        rawSources: z.array(z.object({ title: z.string().min(1), quote: z.string().default(''), url: z.string().default('') })).default([]),
+        selfCheck: z.object({ question: z.string().min(1), options: z.array(z.string()).default([]), answer: z.string().min(1), explanation: z.string().default('') }),
+        furtherReading: z.array(z.object({ title: z.string().min(1), type: z.enum(['docs', 'book', 'paper', 'guide']).default('guide'), url: z.string().default(''), note: z.string().default('') })).default([]),
+      }),
+      maxAttempts: 2,
+    });
+    const parsed = NodeLessonSchema.parse({
+      ...raw,
+      nodeId: node.id,
+      roadmapId: roadmap.id,
+      part,
+      totalParts: TOTAL_PLANNED_PARTS,
+      partTitle: raw.partTitle || PART_TITLES[part - 1],
+      title: raw.title || `${node.title} — Part ${part}`,
+      furtherReading: (raw.furtherReading ?? []).map((r) => ({ title: r.title, type: r.type, url: r.url || undefined, note: r.note })),
+      sources: [],
+      groundingStatus: 'model_only',
+      generatedAt: new Date().toISOString(),
+    });
+    return enforceGrounding({ lesson: parsed, retrieved }).lesson;
+  } catch (err) {
+    console.warn('[Studyverse] Node lesson AI failed; using local lesson:', (err as Error)?.message || err);
+    return fallback();
+  }
 }

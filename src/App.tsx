@@ -30,7 +30,6 @@ import {
 import { Onboarding } from "./components/workspace/Onboarding";
 import { Sidebar } from "./components/workspace/Sidebar";
 import { DocumentPane } from "./components/workspace/DocumentPane";
-import { AssistantPane } from "./components/workspace/AssistantPane";
 import { DoubtSolverPane } from "./components/workspace/DoubtSolverPane";
 import type {
   LearningFlowProps,
@@ -760,7 +759,7 @@ export default function App() {
     }
   };
 
-  const handleFlowOpenNode = async (nodeId: string) => {
+  const handleFlowOpenNode = async (nodeId: string, part?: number) => {
     if (!active) return;
     setFlowBusy(true);
     setFlowError(null);
@@ -768,6 +767,7 @@ export default function App() {
       const res = await workspaceApi.openNodeLesson(active.id, nodeId, {
         roadmapId: active.roadmap?.id,
         mode: active.mode ?? "learning",
+        part,
       });
       setActive(res.session);
       upsertSummary(res.session);
@@ -2286,6 +2286,7 @@ export default function App() {
                     onRevise: handleRevise,
                     onGenerateExamSprint: handleFlowGenerateExamSprint,
                     onPinDoubt: handlePinDoubt,
+                    onContinuePart: handleFlowOpenNode,
                   } satisfies LearningFlowProps
                 }
                 pdfUrl={pdfUrl}
