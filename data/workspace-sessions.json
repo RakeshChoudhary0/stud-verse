@@ -12154,10 +12154,39 @@
         "createdAt": "2026-12-21T23:01:03.519Z"
       }
     ],
-    "doubtThreads": [],
+    "doubtThreads": [
+      {
+        "id": "doubt-56dd9bc1-f68c-4163-9bf2-e7ef0e3b0b00",
+        "sessionId": "ws_709415ab-2f48-4699-9b38-12c24d20b513",
+        "nodeId": "node-w2-d1-6",
+        "anchorId": "node-w2-d1-6",
+        "quote": "Model reasoning: Imagine a traffic cop at a busy intersection who decides which lane each car takes based on simple rules (round‑robin), current lane congestion (least‑connections), or the car's license plate (IP‑hash). The load balancer si",
+        "mode": "explain",
+        "question": "what is thsi about",
+        "answer": "The question is asking what the topic is about. Based on the provided node, it refers to the *Load‑Balancing design pattern* and specifically the three common load‑balancing algorithms – round‑robin, least‑connections, and IP‑hash – together with their trade‑offs. The pinned quote likens a load balancer to a traffic cop who directs cars (requests) by simple rotation (round‑robin), by checking which lane is least busy (least‑connections), or by using a deterministic rule such as the car’s license plate (IP‑hash). The node explains how each method works, when it is useful, and what drawbacks each may have (e.g., round‑robin ignores server load, least‑connections needs up‑to‑date connection counts, IP‑hash can cause uneven distribution if client IPs are clustered).",
+        "mcqs": [],
+        "followUps": [
+          "Would you like a deeper comparison of the performance impact of each algorithm?",
+          "Do you want examples of how to configure these load‑balancing strategies in popular reverse proxies (e.g., Nginx, HAProxy)?",
+          "Are you interested in hybrid approaches that combine multiple algorithms?"
+        ],
+        "sources": [
+          {
+            "quote": "Model reasoning: Imagine a traffic cop at a busy intersection who decides which lane each car takes based on simple rules (round‑robin), current lane congestion (least‑connections), or the car's license plate (IP‑hash). The load balancer si",
+            "note": "The quote uses an analogy to illustrate the three load‑balancing strategies covered in the node."
+          }
+        ],
+        "meta": {
+          "providerUsed": "groq",
+          "fallbackUsed": false,
+          "verified": false
+        },
+        "createdAt": "2026-12-22T06:46:15.613Z"
+      }
+    ],
     "examSprint": null,
     "createdAt": "2026-12-21T22:50:28.625Z",
-    "updatedAt": "2026-12-22T05:34:43.939Z",
+    "updatedAt": "2026-12-22T06:46:15.617Z",
     "lessonProgress": {
       "roadmap-43b06ca5::node-w2-d1-6": {
         "currentPart": 1,

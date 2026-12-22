@@ -1,0 +1,11 @@
+{
+  "name": "my-app",
+  "main": "server.js",              // your backend entry file
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",          // your frontend build folder
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/sessions*", "/api/*"] // all backend routes
+  }
+}
